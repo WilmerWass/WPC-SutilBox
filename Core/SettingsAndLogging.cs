@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Wpc_SutilBox.Models;
@@ -111,7 +112,7 @@ namespace Wpc_SutilBox.Core
             {
                 lock (_lock)
                 {
-                    File.AppendAllText(_logFile, line + Environment.NewLine);
+                    File.AppendAllText(_logFile, line + Environment.NewLine, Encoding.UTF8);
                 }
             }
             catch

@@ -65,7 +65,7 @@
                                <TextBlock Text="Windows Update" Foreground="#888" FontSize="14"/>
                                <TextBlock Text="{Binding SecurityStatus.WindowsUpdate}" Foreground="White" FontSize="16" FontWeight="SemiBold"/>
                            </StackPanel>
-                           <Button Grid.Column="1" Command="{Binding RunToolCommand}" CommandParameter="ms-settings:windowsupdate" Content="Abrir Ajustes" Style="{StaticResource SecondaryButtonStyle}" VerticalAlignment="Center"/>
+                           <Button Grid.Column="1" Command="{Binding DataContext.RunToolCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" CommandParameter="ms-settings:windowsupdate" Content="Abrir Ajustes" Style="{StaticResource SecondaryButtonStyle}" VerticalAlignment="Center"/>
                        </Grid>
                    </StackPanel>
                 </Border>
@@ -77,14 +77,14 @@
                         <StackPanel>
                             <TextBlock Text="Defender" FontWeight="Bold" Foreground="White" Margin="0,0,0,5"/>
                             <TextBlock Text="Configurar reglas y exclusiones" FontSize="12" Foreground="#888" Margin="0,0,0,10"/>
-                            <Button Command="{Binding RunToolCommand}" CommandParameter="windowsdefender://" Content="Abrir Defender" Style="{StaticResource SecondaryButtonStyle}"/>
+                            <Button Command="{Binding DataContext.RunToolCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" CommandParameter="windowsdefender://" Content="Abrir Defender" Style="{StaticResource SecondaryButtonStyle}"/>
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource AnimatedCardStyle}" Margin="5">
                         <StackPanel>
                             <TextBlock Text="Red" FontWeight="Bold" Foreground="White" Margin="0,0,0,5"/>
                             <TextBlock Text="Solucionador de problemas" FontSize="12" Foreground="#888" Margin="0,0,0,10"/>
-                            <Button Command="{Binding RunToolCommand}" CommandParameter="msdt.exe -id NetworkDiagnosticsWeb" Content="Diagnosticar" Style="{StaticResource SecondaryButtonStyle}"/>
+                            <Button Command="{Binding DataContext.RunToolCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" CommandParameter="msdt.exe -id NetworkDiagnosticsWeb" Content="Diagnosticar" Style="{StaticResource SecondaryButtonStyle}"/>
                         </StackPanel>
                     </Border>
                 </UniformGrid>
