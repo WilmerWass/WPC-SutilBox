@@ -177,18 +177,8 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                         <TextBlock Text="No hay alertas de recursos activas. Los datos no disponibles se indican en cada tarjeta."
-                                   FontSize="11" Foreground="#98A8C7" TextWrapping="Wrap">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Alerts.Count}" Value="0">
-                                            <Setter Property="Visibility" Value="Visible"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
+                                   FontSize="11" Foreground="#98A8C7" TextWrapping="Wrap"
+                                   Visibility="{Binding HasAlerts, Converter={StaticResource InvertedBooleanToVisibilityConverter}}"/>
                     </StackPanel>
                 </Border>
 

@@ -93,13 +93,14 @@
                                         BorderBrush="{DynamicResource PrimaryBrush}" BorderThickness="4"
                                         VerticalAlignment="Center">
                                     <Grid>
-                                        <TextBlock Text="{Binding HealthScore}" 
+                                        <TextBlock Text="{Binding HealthScoreDisplay}"
                                                    FontSize="16" FontWeight="Bold"
                                                    Foreground="{DynamicResource TextPrimaryBrush}"
                                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Grid>
                                 </Border>
                                 <TextBlock Text="/100" FontSize="14" Foreground="{DynamicResource TextMutedBrush}" 
+                                           Visibility="{Binding HasHealthScore, Converter={StaticResource BooleanToVisibilityConverter}}"
                                            VerticalAlignment="Center" Margin="8,0,0,0"/>
                             </StackPanel>
 

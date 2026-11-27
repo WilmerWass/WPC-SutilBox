@@ -77,11 +77,15 @@ namespace Wpc_SutilBox.ViewModels
         private string _selectedLanguage = "es";
         private string _accentColor = "#3B82F6";
         private string _processSearchText = string.Empty;
+        private ProcessImpactStats _processImpact = new();
         private string _serviceSearchText = string.Empty;
         private string _serviceStatusMessage = "Lista de servicios sin cargar.";
         private readonly List<WindowsService> _allWindowsServices = new();
+        private readonly List<ProcessInfoDto> _allProcesses = new();
         private double _netRecvMbps;
         private double _diskWritesPerSec;
+        private double _diskReadMiBPerSec;
+        private double _diskWriteMiBPerSec;
         private bool _isExportingDrivers;
         private int _driverExportProgress;
         private string _driverExportStatusMessage = string.Empty;
@@ -185,6 +189,8 @@ namespace Wpc_SutilBox.ViewModels
         public string AccentColor { get => _accentColor; private set => SetProperty(ref _accentColor, value); }
         public double NetRecvMbps { get => _netRecvMbps; private set => SetProperty(ref _netRecvMbps, value); }
         public double DiskWritesPerSec { get => _diskWritesPerSec; private set => SetProperty(ref _diskWritesPerSec, value); }
+        public double DiskReadMiBPerSec { get => _diskReadMiBPerSec; private set => SetProperty(ref _diskReadMiBPerSec, value); }
+        public double DiskWriteMiBPerSec { get => _diskWriteMiBPerSec; private set => SetProperty(ref _diskWriteMiBPerSec, value); }
         public bool IsExportingDrivers { get => _isExportingDrivers; private set => SetProperty(ref _isExportingDrivers, value); }
         public int DriverExportProgress { get => _driverExportProgress; private set => SetProperty(ref _driverExportProgress, value); }
         public string DriverExportStatusMessage { get => _driverExportStatusMessage; private set => SetProperty(ref _driverExportStatusMessage, value); }
@@ -229,8 +235,21 @@ namespace Wpc_SutilBox.ViewModels
         public ObservableCollection<string> RecentLogEntries { get; } = new();
         public ObservableCollection<CpuCoreMetric> CpuPerCore { get; } = new();
         public ObservableCollection<ProcessInfoDto> Processes { get; } = new();
+        public ProcessImpactStats ProcessImpact
+        {
+            get => _processImpact;
+            private set => SetProperty(ref _processImpact, value);
+        }
         public ObservableCollection<WindowsService> WindowsServices { get; } = new();
-        public string ProcessSearchText { get => _processSearchText; set => SetProperty(ref _processSearchText, value); }
+        public string ProcessSearchText
+        {
+            get => _processSearchText;
+            set
+            {
+                if (SetProperty(ref _processSearchText, value))
+                    ApplyProcessFilter();
+            }
+        }
         // Nuevos Perfiles de Rendimiento
         private bool _isEquilibradoModeSelected = true; // Por defecto
         public bool IsEquilibradoModeSelected
@@ -407,6 +426,9 @@ namespace Wpc_SutilBox.ViewModels
         public ICommand RefreshLogsCommand { get; }
         public ICommand RefreshProcessesCommand { get; }
         public ICommand KillProcessCommand { get; }
+        public ICommand SetProcessPriorityHighCommand { get; }
+        public ICommand SetProcessPriorityNormalCommand { get; }
+        public ICommand SetProcessPriorityBelowNormalCommand { get; }
         public ICommand ClearProcessSearchCommand { get; }
         public ICommand ExportDriversCommand { get; }
         public ICommand CancelDriverExportCommand { get; }
@@ -421,7 +443,6 @@ namespace Wpc_SutilBox.ViewModels
         public ICommand AnalyzeCommand { get; }
         public ICommand OptimizeCommand { get; }
         public ICommand RefreshDriversCommand { get; }
-        public ICommand ReduceBackgroundProcessesCommand { get; }
         public ICommand ClearServiceSearchCommand { get; }
         public ICommand RefreshServicesCommand { get; }
         public ICommand StartServiceCommand { get; }
@@ -585,6 +606,9 @@ namespace Wpc_SutilBox.ViewModels
             RefreshLogsCommand = new RelayCommand(_ => RefreshLogs());
             RefreshProcessesCommand = new AsyncRelayCommand(RefreshProcessesAsync);
             KillProcessCommand = new AsyncRelayCommand(KillProcessAsync);
+            SetProcessPriorityHighCommand = new AsyncRelayCommand(p => SetProcessPriorityAsync(p, ProcessPriorityClass.High));
+            SetProcessPriorityNormalCommand = new AsyncRelayCommand(p => SetProcessPriorityAsync(p, ProcessPriorityClass.Normal));
+            SetProcessPriorityBelowNormalCommand = new AsyncRelayCommand(p => SetProcessPriorityAsync(p, ProcessPriorityClass.BelowNormal));
             ClearProcessSearchCommand = new RelayCommand(_ => ProcessSearchText = string.Empty);
             ExportDriversCommand = new AsyncRelayCommand(ExportDriversAsync);
             CancelDriverExportCommand = new RelayCommand(_ => _driverExportCts?.Cancel());
@@ -599,7 +623,6 @@ namespace Wpc_SutilBox.ViewModels
             AnalyzeCommand = new RelayCommand(ExecuteAnalyze);
             OptimizeCommand = new RelayCommand(ExecuteAnalyzeDisk);
             RefreshDriversCommand = new AsyncRelayCommand(ExportDriversAsync);
-            ReduceBackgroundProcessesCommand = new RelayCommand(ExecuteReduceBackgroundProcesses);
             ClearServiceSearchCommand = new RelayCommand(_ => ServiceSearchText = string.Empty);
             RefreshServicesCommand = new AsyncRelayCommand(_ => LoadWindowsServicesAsync());
             StartServiceCommand = new AsyncRelayCommand(p => ChangeWindowsServiceAsync(p, start: true));
@@ -973,15 +996,74 @@ namespace Wpc_SutilBox.ViewModels
         private async Task RefreshProcessesAsync()
         {
             if (_processManagerService == null) return;
-            var processes = await _processManagerService.GetProcessesAsync();
-            Processes.Clear();
-            foreach (var process in processes.Where(p => string.IsNullOrWhiteSpace(ProcessSearchText) || p.Name.Contains(ProcessSearchText, StringComparison.OrdinalIgnoreCase)))
-                Processes.Add(process);
+            var processes = (await _processManagerService.GetProcessesAsync()).ToList();
+            _allProcesses.Clear();
+            _allProcesses.AddRange(processes);
+            ProcessImpact = new ProcessImpactStats
+            {
+                ProcessCount = processes.Count,
+                TotalWorkingSetMb = processes.Sum(process => process.WorkingSetMb)
+            };
+            ApplyProcessFilter();
         }
+
+        private void ApplyProcessFilter()
+        {
+            var filter = ProcessSearchText.Trim();
+            Processes.Clear();
+            foreach (var process in _allProcesses.Where(process =>
+                         string.IsNullOrEmpty(filter) ||
+                         process.Name.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
+                         process.Pid.ToString().Contains(filter, StringComparison.OrdinalIgnoreCase)))
+            {
+                Processes.Add(process);
+            }
+        }
+
+        private async Task SetProcessPriorityAsync(object? parameter, ProcessPriorityClass priority)
+        {
+            if (_processManagerService == null || parameter is not ProcessInfoDto process || !process.CanKill)
+                return;
+            if (_dialogService == null)
+                return;
+
+            var priorityName = GetPriorityName(priority);
+            var currentPriorityName = GetPriorityName(process.Priority);
+            if (process.Priority == priority)
+            {
+                GeneralStatusMessage = $"«{process.Name}» ya tiene prioridad {currentPriorityName}.";
+                return;
+            }
+
+            var confirmed = await _dialogService.ShowConfirmation(
+                $"Cambiar la prioridad de «{process.Name}» (PID {process.Pid}) de {currentPriorityName} a {priorityName}. Esto puede afectar a otras aplicaciones. ¿Deseas continuar?",
+                "Confirmar cambio de prioridad");
+            if (!confirmed) return;
+
+            if (await _processManagerService.SetPriorityAsync(process.Pid, priority))
+            {
+                GeneralStatusMessage = $"Prioridad de «{process.Name}» cambiada a {priorityName}.";
+                await RefreshProcessesAsync();
+            }
+            else
+            {
+                GeneralStatusMessage = "Windows rechazó el cambio de prioridad del proceso.";
+            }
+        }
+
+        private static string GetPriorityName(ProcessPriorityClass priority) => priority switch
+        {
+            ProcessPriorityClass.High => "alta",
+            ProcessPriorityClass.AboveNormal => "por encima de lo normal",
+            ProcessPriorityClass.Normal => "normal",
+            ProcessPriorityClass.BelowNormal => "por debajo de lo normal",
+            ProcessPriorityClass.Idle => "baja",
+            _ => priority.ToString()
+        };
 
         private async Task KillProcessAsync(object? parameter)
         {
-            if (_processManagerService == null || parameter is not ProcessInfoDto process || process.IsCritical) return;
+            if (_processManagerService == null || parameter is not ProcessInfoDto process || !process.CanKill) return;
             if (_dialogService == null) return;
             var confirmed = await _dialogService.ShowConfirmation(
                 $"Se terminará el proceso '{process.Name}' (PID {process.Pid}). Puede perder datos sin guardar y no se puede deshacer. ¿Deseas continuar?",
@@ -1016,7 +1098,10 @@ namespace Wpc_SutilBox.ViewModels
                     if (now - _lastGlobalUsageSampleUtc >= GlobalUsageInterval)
                     {
                         _lastGlobalUsageSampleUtc = now;
-                        await UpdateGlobalUsageAsync(cancellationToken);
+                        if (CurrentSection == AppSection.Rendimiento)
+                            await UpdateSystemUsageAsync();
+                        else
+                            await UpdateGlobalUsageAsync(cancellationToken);
                     }
 
                     if (now - _lastTemperatureSampleUtc >= TemperatureInterval)
@@ -1523,45 +1608,6 @@ namespace Wpc_SutilBox.ViewModels
             WriteLog("Navegando al mapa de espacio del disco.");
         }
 
-        private void ExecuteReduceBackgroundProcesses()
-        {
-            try
-            {
-                var result = MessageBox.Show(
-                    "Se intentará reducir los procesos en segundo plano. Algunos servicios pueden reiniciarse. ¿Desea continuar?",
-                    "Reducir procesos",
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Question);
-                if (result != MessageBoxResult.Yes) return;
-
-                int count = 0;
-                var nonCritical = Process.GetProcesses()
-                    .Where(p => !s_criticalProcessNames.Contains(p.ProcessName, StringComparer.OrdinalIgnoreCase))
-                    .OrderBy(p => p.TotalProcessorTime.TotalSeconds)
-                    .Take(5)
-                    .ToList();
-
-                foreach (var p in nonCritical)
-                {
-                    try { p.Kill(); p.WaitForExit(1000); count++; } catch { }
-                }
-                GeneralStatusMessage = $"{count} procesos reducidos.";
-                WriteLog($"{count} procesos en segundo plano reducidos.");
-            }
-            catch (Exception ex)
-            {
-                GeneralStatusMessage = $"Error al reducir procesos: {ex.Message}";
-                WriteLog("Error al reducir procesos", ex);
-            }
-        }
-
-        private static readonly HashSet<string> s_criticalProcessNames = new(StringComparer.OrdinalIgnoreCase)
-        {
-            "System", "Idle", "Registry", "smss", "csrss", "wininit", "winlogon",
-            "services", "lsass", "svchost", "dwm", "fontdrvhost", "NisSrv",
-            "explorer", "sihost", "RuntimeBroker", "ShellExperienceHost"
-        };
-
         // ==========================================
         // 7. MONITOREO Y ACTUALIZACIÓN ASÍNCRONA
         // ==========================================
@@ -1571,8 +1617,10 @@ namespace Wpc_SutilBox.ViewModels
             var usage = await _monitoringService.GetSystemUsageAsync();
             CpuUsage = usage.CpuUsage;
             RamUsage = usage.RamUsage;
-            NetRecvMbps = usage.NetBytesReceivedPerSec / (1024d * 1024d);
+            NetRecvMbps = usage.NetBytesReceivedPerSec * 8d / 1_000_000d;
             DiskWritesPerSec = usage.DiskWritesPerSec;
+            DiskReadMiBPerSec = usage.DiskReadsPerSec / (1024d * 1024d);
+            DiskWriteMiBPerSec = usage.DiskWritesPerSec / (1024d * 1024d);
             ActiveTcpConnections = usage.ActiveTcpConnections;
             CpuPerCore.Clear();
             for (int i = 0; i < usage.CpuPerCore.Length; i++) CpuPerCore.Add(new CpuCoreMetric { Index = i, Usage = usage.CpuPerCore[i] });

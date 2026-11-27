@@ -80,6 +80,7 @@ namespace Wpc_SutilBox.ViewModels
         public int HealthChecksOk { get => _healthChecksOk; private set => SetProperty(ref _healthChecksOk, value); }
         public int HealthWarnings { get => _healthWarnings; private set => SetProperty(ref _healthWarnings, value); }
         public int HealthCritical { get => _healthCritical; private set => SetProperty(ref _healthCritical, value); }
+        public bool HasAlerts => Alerts.Count > 0;
         public string AttentionHeading => Alerts.Count > 0
             ? $"Atención recomendada ({Alerts.Count} hallazgos con evidencia)"
             : "Todo en orden · Sin alertas de recursos ni espacio";
@@ -114,6 +115,7 @@ namespace Wpc_SutilBox.ViewModels
             _startupService = startupService;
             _storageScanService = storageScanService;
             _systemScanService = systemScanService;
+            Alerts.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasAlerts));
 
             RefreshCommand = new AsyncRelayCommand(_ => RefreshAllAsync());
             RefreshSecurityCommand = new AsyncRelayCommand(_ => LoadSecurityStatusAsync());

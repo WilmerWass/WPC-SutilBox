@@ -72,6 +72,7 @@ public class WpfUiAndBindingTests
                 }
                 app.ChangeTheme(true);
                 app.ChangeAccentColor("#4F46E5");
+                Assert.IsType<Grid>(new ProcessManagerView().Content);
 
                 var services = new ServiceCollection();
                 app.ConfigureServices(services);
@@ -171,6 +172,54 @@ public class WpfUiAndBindingTests
                     "Compatibilidad Windows 11", "Puntos de restauración", "Backup para formatear", "Post-formateo", "Mantenimiento avanzado");
                 AssertTabHeaders<ControlCenterView>(content, mainVm, AppSection.Herramientas,
                     "Historial y deshacer", "Informes y logs", "Herramientas internas", "Acerca de");
+
+                mainVm.CurrentSection = AppSection.Rendimiento;
+                content.UpdateLayout();
+                PumpDispatcher();
+                var performanceCenter = FindVisualChild<PerformanceCenterView>(content);
+                Assert.NotNull(performanceCenter);
+                var performanceTabs = performanceCenter!.FindName("ModuleTabs") as System.Windows.Controls.TabControl;
+                Assert.NotNull(performanceTabs);
+                performanceTabs!.SelectedIndex = 4;
+                content.UpdateLayout();
+                PumpDispatcher();
+
+                var processManager = FindVisualChild<ProcessManagerView>(content);
+                Assert.NotNull(processManager);
+                var processList = FindVisualChildren<System.Windows.Controls.ListView>(processManager!).SingleOrDefault();
+                Assert.NotNull(processList);
+                var processColumns = Assert.IsType<GridView>(processList!.View).Columns;
+                Assert.Contains(processColumns, column => column.Header?.ToString() == "Nombre");
+                Assert.Contains(processColumns, column => column.Header?.ToString() == "CPU (%)");
+                Assert.Contains(processColumns, column => column.Header?.ToString() == "Acciones");
+                var columnHeaders = FindVisualChildren<GridViewColumnHeader>(processList).ToArray();
+                Assert.NotEmpty(columnHeaders);
+                var expectedHeaderBrush = app.FindResource("SurfaceElevatedBrush");
+                Assert.All(columnHeaders.Take(processColumns.Count), header => Assert.Equal(expectedHeaderBrush, header.Background));
+                Assert.True(processColumns.Sum(column => column.Width) <= processList.ActualWidth + 1);
+
+                performanceTabs.SelectedIndex = 0;
+                content.UpdateLayout();
+                PumpDispatcher();
+                var performanceView = FindVisualChild<RendimientoView>(content);
+                Assert.NotNull(performanceView);
+                var processGrid = FindVisualChildren<DataGrid>(performanceView!).SingleOrDefault();
+                Assert.NotNull(processGrid);
+                var performanceColumns = processGrid!.Columns;
+                Assert.Contains(performanceColumns, column => column.Header?.ToString() == "Proceso" && column.Width.Value >= 200);
+                Assert.Contains(performanceColumns, column => column.Header?.ToString() == "CPU");
+                Assert.NotEmpty(FindVisualChildren<System.Windows.Controls.ProgressBar>(performanceView!));
+
+                mainVm.CurrentSection = AppSection.Escaneo;
+                content.UpdateLayout();
+                PumpDispatcher();
+                var scanner = FindVisualChild<SmartScannerView>(content);
+                Assert.NotNull(scanner);
+                var defaultComboBoxStyle = app.FindResource(typeof(System.Windows.Controls.ComboBox)) as Style;
+                var scannerComboBoxes = FindVisualChildren<System.Windows.Controls.ComboBox>(scanner!).ToArray();
+                Assert.NotEmpty(scannerComboBoxes);
+                Assert.All(scannerComboBoxes, comboBox =>
+                    Assert.Same(defaultComboBoxStyle, comboBox.Style?.BasedOn));
 
                 mainVm.CurrentSection = AppSection.Dashboard;
                 content.UpdateLayout();

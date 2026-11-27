@@ -4,20 +4,29 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              mc:Ignorable="d" 
-             d:DesignHeight="450" d:DesignWidth="800">
+             d:DesignHeight="450" d:DesignWidth="800"
+             Loaded="ProcessManagerView_OnLoaded">
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Stretch" Margin="0,0,0,20">
-            <TextBlock Text="Gestión de Procesos" Style="{StaticResource HeaderTextStyle}" Margin="0,0,20,0"/>
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Content="Reducir procesos en segundo plano" Command="{Binding ReduceBackgroundProcessesCommand}" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,10,0"/>
-                <Button Content="Refrescar" Command="{Binding RefreshProcessesCommand}" Style="{StaticResource SecondaryButtonStyle}"/>
+        <Grid Grid.Row="0" Margin="0,0,0,20">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="Gestión de procesos" Style="{StaticResource HeaderTextStyle}"/>
+                <TextBlock Text="Revisa el consumo antes de cerrar una aplicación. No se finalizarán procesos automáticamente."
+                           Foreground="{DynamicResource SecondaryTextBrush}"
+                           FontSize="12"
+                           TextWrapping="Wrap"
+                           Margin="0,4,16,0"/>
             </StackPanel>
-        </StackPanel>
+            <Button Grid.Column="1" Content="Actualizar lista" Command="{Binding RefreshProcessesCommand}" Style="{StaticResource SecondaryButtonStyle}" VerticalAlignment="Center"/>
+        </Grid>
 
         <Border Grid.Row="1" Background="{StaticResource SurfaceBrush}" CornerRadius="12" Padding="20">
             <Grid>
@@ -28,25 +37,36 @@
 
                 <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
                     <TextBlock Text="Procesos:" Foreground="White" FontSize="16" Margin="0,0,20,0"/>
-                    <TextBlock Text="{Binding ProcessImpact.ProcessCount, StringFormat=Total: {0}}" Foreground="#AAA" Margin="0,0,15,0"/>
-                    <TextBlock Text="{Binding ProcessImpact.TotalWorkingSetMb, StringFormat=Memoria: {0:F0} MB}" Foreground="#AAA"/>
+                    <TextBlock Text="{Binding ProcessImpact.ProcessCount, StringFormat=Procesos: {0}}" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,15,0"/>
+                    <TextBlock Text="{Binding ProcessImpact.TotalWorkingSetGb, StringFormat=Memoria de procesos: {0:F1} GB}" Foreground="{DynamicResource SecondaryTextBrush}"/>
                 </StackPanel>
 
-                <ListView Grid.Row="1" ItemsSource="{Binding Processes}" Background="Transparent" BorderThickness="0">
+                <ListView Grid.Row="1" ItemsSource="{Binding Processes}" Background="Transparent" Foreground="{DynamicResource TextBrush}" BorderThickness="0">
                     <ListView.View>
                         <GridView>
-                            <GridViewColumn Header="Nombre" Width="200" DisplayMemberBinding="{Binding Name}"/>
-                            <GridViewColumn Header="PID" Width="80" DisplayMemberBinding="{Binding Pid}"/>
-                            <GridViewColumn Header="Memoria (MB)" Width="120" DisplayMemberBinding="{Binding WorkingSetMb, StringFormat={}{0:F1}}"/>
-                            <GridViewColumn Header="Prioridad" Width="120" DisplayMemberBinding="{Binding Priority}"/>
+                            <GridView.ColumnHeaderContainerStyle>
+                                <Style TargetType="{x:Type GridViewColumnHeader}">
+                                    <Setter Property="Background" Value="{DynamicResource SurfaceElevatedBrush}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                                    <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}"/>
+                                    <Setter Property="BorderThickness" Value="0,0,0,1"/>
+                                    <Setter Property="Padding" Value="8,6"/>
+                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                </Style>
+                            </GridView.ColumnHeaderContainerStyle>
+                            <GridViewColumn Header="Nombre" Width="160" DisplayMemberBinding="{Binding Name}"/>
+                            <GridViewColumn Header="PID" Width="60" DisplayMemberBinding="{Binding Pid}"/>
+                            <GridViewColumn Header="CPU (%)" Width="70" DisplayMemberBinding="{Binding CpuUsagePercent, StringFormat={}{0:F1}}"/>
+                            <GridViewColumn Header="Memoria (MB)" Width="90" DisplayMemberBinding="{Binding WorkingSetMb, StringFormat={}{0:F1}}"/>
+                            <GridViewColumn Header="Prioridad" Width="100" DisplayMemberBinding="{Binding Priority}"/>
                             <GridViewColumn Header="Acciones" Width="320">
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal">
-                                            <Button Content="Alta" Command="{Binding DataContext.SetProcessPriorityHighCommand, RelativeSource={RelativeSource AncestorType={x:Type ListView}}}" CommandParameter="{Binding}" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,5,0" />
-                                            <Button Content="Normal" Command="{Binding DataContext.SetProcessPriorityNormalCommand, RelativeSource={RelativeSource AncestorType={x:Type ListView}}}" CommandParameter="{Binding}" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,5,0" />
-                                            <Button Content="Baja" Command="{Binding DataContext.SetProcessPriorityBelowNormalCommand, RelativeSource={RelativeSource AncestorType={x:Type ListView}}}" CommandParameter="{Binding}" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,5,0" />
-                                            <Button Content="Finalizar" Command="{Binding DataContext.KillProcessCommand, RelativeSource={RelativeSource AncestorType={x:Type ListView}}}" CommandParameter="{Binding}" Style="{StaticResource SecondaryButtonStyle}" />
+                                            <Button Content="Alta" Command="{Binding DataContext.SetProcessPriorityHighCommand, RelativeSource={RelativeSource AncestorType={x:Type ListView}}}" CommandParameter="{Binding}" IsEnabled="{Binding CanKill}" Style="{StaticResource SecondaryButtonStyle}" ToolTip="Solicita confirmación antes de cambiar la prioridad" Margin="0,0,5,0" />
+                                            <Button Content="Normal" Command="{Binding DataContext.SetProcessPriorityNormalCommand, RelativeSource={RelativeSource AncestorType={x:Type ListView}}}" CommandParameter="{Binding}" IsEnabled="{Binding CanKill}" Style="{StaticResource SecondaryButtonStyle}" ToolTip="Solicita confirmación antes de cambiar la prioridad" Margin="0,0,5,0" />
+                                            <Button Content="Baja" Command="{Binding DataContext.SetProcessPriorityBelowNormalCommand, RelativeSource={RelativeSource AncestorType={x:Type ListView}}}" CommandParameter="{Binding}" IsEnabled="{Binding CanKill}" Style="{StaticResource SecondaryButtonStyle}" ToolTip="Solicita confirmación antes de cambiar la prioridad" Margin="0,0,5,0" />
+                                            <Button Content="{Binding ActionButtonText}" Command="{Binding DataContext.KillProcessCommand, RelativeSource={RelativeSource AncestorType={x:Type ListView}}}" CommandParameter="{Binding}" IsEnabled="{Binding CanKill}" Style="{StaticResource DangerButtonStyle}" ToolTip="Finaliza solo tras confirmar; puede perder datos sin guardar"/>
                                         </StackPanel>
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>

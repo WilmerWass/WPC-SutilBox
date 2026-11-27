@@ -18,14 +18,15 @@ namespace Wpc_SutilBox.Models
         public bool IsCritical { get; set; }
 
         // Propiedades dinÃ¡micas para enlace con la UI
-        public string ActionButtonText => IsCritical ? "Revisar" : "Finalizar Tarea";
-        public bool CanKill => !IsCritical;
+        public string ActionButtonText => CanKill ? "Finalizar…" : "Protegido";
+        public bool CanKill => !IsCritical && Pid > 4 && Pid != Environment.ProcessId;
     }
 
     public class ProcessImpactStats
     {
         public int ProcessCount { get; set; }
         public double TotalWorkingSetMb { get; set; }
+        public double TotalWorkingSetGb => TotalWorkingSetMb / 1024.0;
     }
 }
 

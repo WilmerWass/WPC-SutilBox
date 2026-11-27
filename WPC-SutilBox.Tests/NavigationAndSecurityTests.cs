@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -53,6 +54,90 @@ public class NavigationAndSecurityTests
             Assert.False(killed);
             Assert.Contains(log.Messages, m => m.Contains("Blocked attempt to terminate protected process explorer"));
         }
+    }
+
+    [Fact]
+    public void ProcessInfoDto_DisablesActionsForSystemAndCurrentProcess()
+    {
+        Assert.False(new ProcessInfoDto { Pid = 4 }.CanKill);
+        Assert.False(new ProcessInfoDto { Pid = Environment.ProcessId }.CanKill);
+        Assert.False(new ProcessInfoDto { Pid = 100, IsCritical = true }.CanKill);
+        Assert.True(new ProcessInfoDto { Pid = 100 }.CanKill);
+    }
+
+    [Fact]
+    public async Task MainViewModel_ProcessSearchFiltersByNameAndPidImmediately()
+    {
+        var service = new TestProcessManagerService(new[]
+        {
+            new ProcessInfoDto { Pid = 42, Name = "explorer", WorkingSetMb = 100 },
+            new ProcessInfoDto { Pid = 77, Name = "browser", WorkingSetMb = 200 },
+            new ProcessInfoDto { Pid = 99, Name = "notepad", WorkingSetMb = 50 }
+        });
+        var viewModel = new MainViewModel(processManagerService: service);
+        var refreshed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        viewModel.Processes.CollectionChanged += (_, _) => refreshed.TrySetResult(true);
+
+        viewModel.RefreshProcessesCommand.Execute(null);
+        await refreshed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(3, viewModel.Processes.Count);
+        viewModel.ProcessSearchText = "explorer";
+        Assert.Equal("explorer", Assert.Single(viewModel.Processes).Name);
+        viewModel.ProcessSearchText = "77";
+        Assert.Equal(77, Assert.Single(viewModel.Processes).Pid);
+        viewModel.ProcessSearchText = string.Empty;
+        Assert.Equal(3, viewModel.Processes.Count);
+    }
+
+    [Fact]
+    public async Task MainViewModel_RequiresConfirmationBeforeChangingProcessPriority()
+    {
+        var process = new ProcessInfoDto { Pid = 100, Name = "test-app", Priority = ProcessPriorityClass.Normal };
+        var processService = new TestProcessManagerService(new[] { process });
+        var dialogService = new TestDialogService(confirmed: false);
+        var viewModel = new MainViewModel(processManagerService: processService, dialogService: dialogService);
+
+        viewModel.SetProcessPriorityHighCommand.Execute(process);
+
+        await dialogService.ConfirmationRequested.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Empty(processService.PriorityChanges);
+        Assert.Contains("test-app", dialogService.LastMessage);
+        Assert.Contains("alta", dialogService.LastMessage);
+    }
+
+    [Fact]
+    public async Task MainViewModel_AppliesPriorityOnlyAfterConfirmation()
+    {
+        var process = new ProcessInfoDto { Pid = 100, Name = "test-app", Priority = ProcessPriorityClass.Normal };
+        var processService = new TestProcessManagerService(new[] { process });
+        var dialogService = new TestDialogService(confirmed: true);
+        var viewModel = new MainViewModel(processManagerService: processService, dialogService: dialogService);
+
+        viewModel.SetProcessPriorityHighCommand.Execute(process);
+
+        await dialogService.ConfirmationRequested.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal((100, ProcessPriorityClass.High), Assert.Single(processService.PriorityChanges));
+    }
+
+    [Fact]
+    public async Task MainViewModel_ConvertsNetworkAndDiskRatesToDisplayedUnits()
+    {
+        var monitoring = new TestMonitoringService(systemUsage: new SystemUsage
+        {
+            NetBytesReceivedPerSec = 1_000_000,
+            DiskReadsPerSec = 2 * 1024 * 1024,
+            DiskWritesPerSec = 512 * 1024
+        });
+        var viewModel = new MainViewModel(monitoringService: monitoring);
+
+        await viewModel.UpdateSystemUsageAsync();
+
+        Assert.Equal(8, viewModel.NetRecvMbps, precision: 3);
+        Assert.Equal(2, viewModel.DiskReadMiBPerSec, precision: 3);
+        Assert.Equal(0.5, viewModel.DiskWriteMiBPerSec, precision: 3);
     }
 
     [Fact]
@@ -130,6 +215,19 @@ public class NavigationAndSecurityTests
         Assert.Equal("Uso de RAM elevado", alert.Title);
         Assert.Equal("Rendimiento", alert.NavigateTo);
         Assert.Equal("Atención recomendada (1 hallazgos con evidencia)", vm.AttentionHeading);
+        Assert.True(vm.HasAlerts);
+    }
+
+    [Fact]
+    public void SmartScannerViewModel_StartCommandAcceptsNullAndDoesNotShowFakeScore()
+    {
+        var vm = new SmartScannerViewModel(new TestSystemScanService());
+
+        Assert.True(vm.StartScanCommand.CanExecute(null));
+        Assert.False(vm.ExportReportCommand.CanExecute(null));
+        Assert.Null(vm.HealthScore);
+        Assert.Equal("—", vm.HealthScoreDisplay);
+        Assert.False(vm.HasHealthScore);
     }
 
     [Fact]
@@ -176,12 +274,17 @@ public class NavigationAndSecurityTests
     private class TestMonitoringService : IMonitoringService
     {
         private readonly double _ramUsage;
+        private readonly SystemUsage _systemUsage;
 
-        public TestMonitoringService(double ramUsage = 40) => _ramUsage = ramUsage;
+        public TestMonitoringService(double ramUsage = 40, SystemUsage? systemUsage = null)
+        {
+            _ramUsage = ramUsage;
+            _systemUsage = systemUsage ?? new SystemUsage { CpuUsage = 15, RamUsage = ramUsage, DiskUsage = 50 };
+        }
 
         public Task StartAsync() => Task.CompletedTask;
         public Task StopAsync() => Task.CompletedTask;
-        public Task<SystemUsage> GetSystemUsageAsync() => Task.FromResult(new SystemUsage { CpuUsage = 15, RamUsage = _ramUsage, DiskUsage = 50 });
+        public Task<SystemUsage> GetSystemUsageAsync() => Task.FromResult(_systemUsage);
         public Task<GlobalUsageSnapshot> GetGlobalUsageAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(new GlobalUsageSnapshot { CpuUsage = 15.0, RamUsage = _ramUsage });
         public TimeSpan GetIdleTime() => TimeSpan.Zero;
@@ -252,6 +355,41 @@ public class NavigationAndSecurityTests
 
         public Task<List<DriverInfo>> GetDriversWithProblemsAsync() =>
             Task.FromResult(new List<DriverInfo>());
+    }
+
+    private sealed class TestProcessManagerService : IProcessManagerService
+    {
+        private readonly IEnumerable<ProcessInfoDto> _processes;
+        public List<(int Pid, ProcessPriorityClass Priority)> PriorityChanges { get; } = new();
+
+        public TestProcessManagerService(IEnumerable<ProcessInfoDto> processes) => _processes = processes;
+
+        public Task<IEnumerable<ProcessInfoDto>> GetProcessesAsync() => Task.FromResult(_processes);
+        public Task<bool> SetPriorityAsync(int pid, ProcessPriorityClass priority)
+        {
+            PriorityChanges.Add((pid, priority));
+            return Task.FromResult(true);
+        }
+        public Task<bool> KillProcessAsync(int pid) => Task.FromResult(false);
+        public Task<ProcessImpactStats> ComputeImpactAsync() => Task.FromResult(new ProcessImpactStats());
+        public Task<int> ReduceBackgroundProcessesAsync(ProcessPriorityClass targetPriority) => Task.FromResult(0);
+        public Task OptimizeRamAsync() => Task.CompletedTask;
+    }
+
+    private sealed class TestDialogService : IDialogService
+    {
+        private readonly bool _confirmed;
+        public TaskCompletionSource<bool> ConfirmationRequested { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public string LastMessage { get; private set; } = string.Empty;
+
+        public TestDialogService(bool confirmed) => _confirmed = confirmed;
+        public Task ShowMessage(string message, string title) => Task.CompletedTask;
+        public Task<bool> ShowConfirmation(string message, string title)
+        {
+            LastMessage = message;
+            ConfirmationRequested.TrySetResult(true);
+            return Task.FromResult(_confirmed);
+        }
     }
     #endregion
 }

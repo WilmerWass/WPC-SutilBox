@@ -20,7 +20,7 @@ namespace Wpc_SutilBox.ViewModels
         private bool _isScanning;
         private int _progress;
         private string _statusMessage = "Presiona 'Iniciar Escáner' para analizar tu sistema.";
-        private int _healthScore = -1;
+        private int? _healthScore;
         private ScanIssue? _selectedIssue;
         private string _filterCategory = "Todas";
         private string _filterSeverity = "Todas";
@@ -30,7 +30,11 @@ namespace Wpc_SutilBox.ViewModels
         public bool IsScanning
         {
             get => _isScanning;
-            private set => SetProperty(ref _isScanning, value);
+            private set
+            {
+                if (SetProperty(ref _isScanning, value))
+                    System.Windows.Input.CommandManager.InvalidateRequerySuggested();
+            }
         }
 
         public int Progress
@@ -45,11 +49,20 @@ namespace Wpc_SutilBox.ViewModels
             private set => SetProperty(ref _statusMessage, value);
         }
 
-        public int HealthScore
+        public int? HealthScore
         {
             get => _healthScore;
-            private set => SetProperty(ref _healthScore, value);
+            private set
+            {
+                if (SetProperty(ref _healthScore, value))
+                {
+                    OnPropertyChanged(nameof(HealthScoreDisplay));
+                    OnPropertyChanged(nameof(HasHealthScore));
+                }
+            }
         }
+        public string HealthScoreDisplay => HealthScore?.ToString() ?? "—";
+        public bool HasHealthScore => HealthScore.HasValue;
 
         public ScanIssue? SelectedIssue
         {
@@ -98,9 +111,9 @@ namespace Wpc_SutilBox.ViewModels
             _scanService = scanService;
             _dialogService = dialogService;
 
-            StartScanCommand = new RelayCommand<object?>((_) => StartScanAsync(_), (_) => !IsScanning);
+            StartScanCommand = new RelayCommand(_ => StartScanAsync(_), _ => !IsScanning);
             SolveIssueCommand = new RelayCommand<ScanIssue?>((issue) => { if (issue != null) NavigateToSolution(issue); });
-            ExportReportCommand = new RelayCommand<object?>((_) => ExportReport(_), (_) => _allIssues.Count > 0);
+            ExportReportCommand = new RelayCommand(_ => ExportReport(_), _ => _allIssues.Count > 0);
             ClearResultsCommand = new RelayCommand<object?>(ClearResults);
         }
 
@@ -108,7 +121,7 @@ namespace Wpc_SutilBox.ViewModels
         {
             IsScanning = true;
             Progress = 0;
-            HealthScore = -1;
+            HealthScore = null;
             Issues.Clear();
             _allIssues.Clear();
             FilteredIssues.Clear();
@@ -284,7 +297,7 @@ namespace Wpc_SutilBox.ViewModels
             Issues.Clear();
             _allIssues.Clear();
             FilteredIssues.Clear();
-            HealthScore = -1;
+            HealthScore = null;
             Progress = 0;
             StatusMessage = "Resultados limpiados. Presiona 'Iniciar Escáner' para un nuevo análisis.";
             FilterCategory = "Todas";

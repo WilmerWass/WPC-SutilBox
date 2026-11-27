@@ -304,16 +304,6 @@
                 <Setter Property="Padding" Value="12,10"/>
             </Style>
 
-            <!-- ComboBox Moderno y Premium -->
-            <Style x:Key="ModernComboBoxStyle" TargetType="ComboBox">
-                <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
-                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
-                <Setter Property="BorderBrush" Value="{DynamicResource ComboBoxBorderBrush}"/>
-                <Setter Property="BorderThickness" Value="1"/>
-                <Setter Property="Padding" Value="12,8"/>
-                <Setter Property="Cursor" Value="Hand"/>
-            </Style>
-
             <!-- TextBox Moderno y Premium -->
             <Style x:Key="ModernTextBoxStyle" TargetType="TextBox">
                 <Setter Property="Background" Value="#1A1A1A"/>
@@ -528,6 +518,17 @@
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>
+            </Style>
+
+            <!-- ComboBox Moderno y Premium -->
+            <Style x:Key="ModernComboBoxStyle" TargetType="ComboBox"
+                   BasedOn="{StaticResource {x:Type ComboBox}}">
+                <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource ComboBoxBorderBrush}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="Padding" Value="12,8"/>
+                <Setter Property="Cursor" Value="Hand"/>
             </Style>
 
             <Style TargetType="ComboBoxItem">

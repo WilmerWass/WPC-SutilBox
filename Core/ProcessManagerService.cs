@@ -44,7 +44,9 @@ namespace Wpc_SutilBox.Core
                             WorkingSetMb = p.WorkingSet64 / (1024.0 * 1024.0),
                             StartTime = SafeStartTime(p),
                             IsForeground = !string.IsNullOrEmpty(p.MainWindowTitle) || p.MainWindowHandle != IntPtr.Zero,
-                            IsCritical = ProtectedProcesses.Contains(p.ProcessName)
+                            IsCritical = ProtectedProcesses.Contains(p.ProcessName) ||
+                                         p.Id <= 4 ||
+                                         p.Id == Environment.ProcessId
                         };
                         try
                         {
