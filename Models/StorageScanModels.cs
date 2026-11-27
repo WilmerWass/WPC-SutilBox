@@ -7,6 +7,16 @@ namespace Wpc_SutilBox.Models;
 public sealed record StorageVolumeInfo(string Name, string Label, string FileSystem, long TotalBytes, long AvailableBytes)
 {
     public long UsedBytes => Math.Max(0, TotalBytes - AvailableBytes);
+    public double UsedPercentage => TotalBytes > 0 ? Math.Round(UsedBytes * 100.0 / TotalBytes, 1) : 0;
+    public string FormattedAvailable => FormatGb(AvailableBytes);
+    public string FormattedTotal => FormatGb(TotalBytes);
+
+    private static string FormatGb(long bytes)
+    {
+        if (bytes <= 0) return "0 GB";
+        double gb = bytes / (1024.0 * 1024.0 * 1024.0);
+        return gb >= 1.0 ? $"{gb:F1} GB" : $"{bytes / (1024.0 * 1024.0):F0} MB";
+    }
 }
 
 public sealed record StorageScanItem(string Path, bool IsDirectory, long SizeBytes, DateTime? LastWriteTimeUtc)

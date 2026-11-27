@@ -12,6 +12,7 @@ namespace Wpc_SutilBox.Models
         public double WorkingSetMb { get; set; }
         public DateTime? StartTime { get; set; }
         public bool IsForeground { get; set; }
+        public double CpuUsagePercent { get; set; }
 
         // Propiedad para marcar procesos protegidos/crÃ­ticos del sistema
         public bool IsCritical { get; set; }

@@ -56,6 +56,14 @@ public class NavigationAndSecurityTests
     }
 
     [Fact]
+    public void AppSettings_ZonaGamerEsParteDeRendimientoPorDefecto()
+    {
+        var settings = AppSettings.Default();
+
+        Assert.False(settings.ShowZoneGamerSeparately);
+    }
+
+    [Fact]
     public void DashboardViewModel_HealthScore_ReturnsSinDatos_WhenNoData()
     {
         var monitoring = new TestMonitoringService();
@@ -72,6 +80,56 @@ public class NavigationAndSecurityTests
 
         Assert.Null(vm.HealthScore);
         Assert.Equal("Sin datos", vm.HealthScoreDisplay);
+    }
+
+    [Fact]
+    public async Task DashboardViewModel_UsesSystemVolumeAndDoesNotAssumeDiskHealth()
+    {
+        string systemDrive = Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\";
+        const long totalBytes = 4L * 1024 * 1024 * 1024;
+        var storage = new TestStorageScanService(new[]
+        {
+            new StorageVolumeInfo(systemDrive, "System", "NTFS", totalBytes, totalBytes / 4)
+        });
+        var vm = new DashboardViewModel(
+            new TestMonitoringService(),
+            new TestTempService(),
+            new TestBatteryService(),
+            new TestDiskHealthService(),
+            new TestSecurityService(),
+            new TestSystemInfoService(),
+            new TestStartupService(),
+            storage,
+            new TestSystemScanService());
+
+        await vm.RefreshAllAsync();
+
+        Assert.NotNull(vm.SystemVolume);
+        Assert.Equal(systemDrive, vm.SystemVolume!.Name);
+        Assert.Equal(75, vm.SystemVolume.UsedPercentage);
+        Assert.Equal("No disponible", vm.DiskHealthSummary);
+    }
+
+    [Fact]
+    public async Task DashboardViewModel_AddsActionableWarningForElevatedRam()
+    {
+        var vm = new DashboardViewModel(
+            new TestMonitoringService(ramUsage: 75),
+            new TestTempService(),
+            new TestBatteryService(),
+            new TestDiskHealthService(),
+            new TestSecurityService(),
+            new TestSystemInfoService(),
+            new TestStartupService(),
+            new TestStorageScanService(),
+            new TestSystemScanService());
+
+        await vm.RefreshAllAsync();
+
+        var alert = Assert.Single(vm.Alerts);
+        Assert.Equal("Uso de RAM elevado", alert.Title);
+        Assert.Equal("Rendimiento", alert.NavigateTo);
+        Assert.Equal("Atención recomendada (1 hallazgos con evidencia)", vm.AttentionHeading);
     }
 
     [Fact]
@@ -117,11 +175,15 @@ public class NavigationAndSecurityTests
 
     private class TestMonitoringService : IMonitoringService
     {
+        private readonly double _ramUsage;
+
+        public TestMonitoringService(double ramUsage = 40) => _ramUsage = ramUsage;
+
         public Task StartAsync() => Task.CompletedTask;
         public Task StopAsync() => Task.CompletedTask;
-        public Task<SystemUsage> GetSystemUsageAsync() => Task.FromResult(new SystemUsage { CpuUsage = 15, RamUsage = 40, DiskUsage = 50 });
+        public Task<SystemUsage> GetSystemUsageAsync() => Task.FromResult(new SystemUsage { CpuUsage = 15, RamUsage = _ramUsage, DiskUsage = 50 });
         public Task<GlobalUsageSnapshot> GetGlobalUsageAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(new GlobalUsageSnapshot { CpuUsage = 15.0, RamUsage = 40.0 });
+            Task.FromResult(new GlobalUsageSnapshot { CpuUsage = 15.0, RamUsage = _ramUsage });
         public TimeSpan GetIdleTime() => TimeSpan.Zero;
         public void Dispose() { }
     }
@@ -164,7 +226,12 @@ public class NavigationAndSecurityTests
 
     private class TestStorageScanService : IStorageScanService
     {
-        public IReadOnlyList<StorageVolumeInfo> GetVolumes() => Array.Empty<StorageVolumeInfo>();
+        private readonly IReadOnlyList<StorageVolumeInfo> _volumes;
+
+        public TestStorageScanService(IReadOnlyList<StorageVolumeInfo>? volumes = null) =>
+            _volumes = volumes ?? Array.Empty<StorageVolumeInfo>();
+
+        public IReadOnlyList<StorageVolumeInfo> GetVolumes() => _volumes;
         public Task<StorageScanResult> ScanAsync(string rootPath, IProgress<StorageScanProgress>? progress = null, CancellationToken cancellationToken = default) =>
             Task.FromResult(new StorageScanResult("C:\\", Array.Empty<StorageScanItem>(), Array.Empty<StorageScanError>(), 0, 0, 0, false));
     }

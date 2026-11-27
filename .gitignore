@@ -326,6 +326,8 @@ app.log
 
 # Publish folder (already distributed)
 publish/
+release_versiones/
+.local-mcp-servers/
 
 # Build documentation
 BUILD_*.md

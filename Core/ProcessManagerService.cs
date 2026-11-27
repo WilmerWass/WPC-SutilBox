@@ -10,6 +10,7 @@ namespace Wpc_SutilBox.Core
 {
     public class ProcessManagerService : IProcessManagerService
     {
+        private readonly Dictionary<int, (DateTime observedAt, TimeSpan processorTime)> _cpuSamples = new();
         private static readonly HashSet<string> ProtectedProcesses = new(StringComparer.OrdinalIgnoreCase)
         {
             "System", "Idle", "Registry", "smss", "csrss", "wininit", "winlogon", "services",
@@ -42,13 +43,36 @@ namespace Wpc_SutilBox.Core
                             Priority = p.PriorityClass,
                             WorkingSetMb = p.WorkingSet64 / (1024.0 * 1024.0),
                             StartTime = SafeStartTime(p),
-                            IsForeground = !string.IsNullOrEmpty(p.MainWindowTitle) || p.MainWindowHandle != IntPtr.Zero
+                            IsForeground = !string.IsNullOrEmpty(p.MainWindowTitle) || p.MainWindowHandle != IntPtr.Zero,
+                            IsCritical = ProtectedProcesses.Contains(p.ProcessName)
                         };
+                        try
+                        {
+                            var now = DateTime.UtcNow;
+                            var processorTime = p.TotalProcessorTime;
+                            if (_cpuSamples.TryGetValue(p.Id, out var previous))
+                            {
+                                var elapsed = (now - previous.observedAt).TotalMilliseconds;
+                                var cpuDelta = (processorTime - previous.processorTime).TotalMilliseconds;
+                                if (elapsed > 0)
+                                    info.CpuUsagePercent = Math.Clamp(
+                                        cpuDelta / elapsed / Environment.ProcessorCount * 100.0,
+                                        0,
+                                        100);
+                            }
+                            _cpuSamples[p.Id] = (now, processorTime);
+                        }
+                        catch { }
                         list.Add(info);
                     }
                     catch { }
                 }
-                return list.OrderByDescending(x => x.WorkingSetMb);
+                var liveIds = list.Select(x => x.Pid).ToHashSet();
+                foreach (var staleId in _cpuSamples.Keys.Where(id => !liveIds.Contains(id)).ToList())
+                    _cpuSamples.Remove(staleId);
+
+                return list.OrderByDescending(x => x.CpuUsagePercent)
+                    .ThenByDescending(x => x.WorkingSetMb);
             });
         }
 

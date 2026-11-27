@@ -146,7 +146,7 @@
                             <DataGridTextColumn Header="Modelo"      Binding="{Binding Model}"      Width="*"/>
                             <DataGridTextColumn Header="Capacidad"   Binding="{Binding Capacity}"   Width="100"/>
                             <DataGridTextColumn Header="Estado SMART" Binding="{Binding SmartStatus}" Width="120"/>
-                            <DataGridTextColumn Header="Temp. (°C)"  Binding="{Binding Temperature}" Width="90"/>
+                            <DataGridTextColumn Header="Temp. (°C)"  Binding="{Binding TemperatureDisplay}" Width="110"/>
                         </DataGrid.Columns>
                     </DataGrid>
                 </Grid>
@@ -209,6 +209,7 @@
                               HeadersVisibility="Column">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Proceso"   Binding="{Binding Name}"                                         Width="*"/>
+                            <DataGridTextColumn Header="CPU (%)"   Binding="{Binding CpuUsagePercent, StringFormat={}{0:F1}}"        Width="90"/>
                             <DataGridTextColumn Header="RAM (MB)"  Binding="{Binding WorkingSetMb, StringFormat={}{0:F1}}"          Width="110"/>
                             <DataGridTextColumn Header="PID"       Binding="{Binding Pid}"                                         Width="80"/>
                             <DataGridTextColumn Header="Crítico"   Binding="{Binding IsCritical}"                                  Width="80"/>
@@ -232,7 +233,7 @@
                                MaxWidth="400"/>
                     <Button Content="Abrir Liberar espacio"
                             Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                            CommandParameter="Almacenamiento"
+                            CommandParameter="Limpieza"
                             Style="{StaticResource PrimaryButtonStyle}"
                             HorizontalAlignment="Center"/>
                 </StackPanel>

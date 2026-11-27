@@ -51,6 +51,16 @@
                         </StackPanel>
                         <ToggleButton HorizontalAlignment="Right" IsChecked="{Binding MinimizeToTray}" Style="{StaticResource ToggleSwitchStyle}"/>
                     </Grid>
+
+                    <Separator Background="{DynamicResource BorderSubtleBrush}" Margin="0,15"/>
+
+                    <Grid>
+                        <StackPanel>
+                            <TextBlock Text="Zona Gamer en la barra lateral" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="15" Margin="0,0,0,5"/>
+                            <TextBlock Text="Desactivado: Zona Gamer permanece dentro de Rendimiento. Activado: muestra una entrada independiente." Foreground="{DynamicResource TextMutedBrush}" FontSize="12"/>
+                        </StackPanel>
+                        <ToggleButton HorizontalAlignment="Right" IsChecked="{Binding ShowZoneGamerSeparately}" Style="{StaticResource ToggleSwitchStyle}"/>
+                    </Grid>
                 </StackPanel>
             </Border>
 

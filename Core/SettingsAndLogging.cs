@@ -150,6 +150,7 @@ namespace Wpc_SutilBox.Models
         public bool IsDarkMode { get; set; } = true;
         public bool OptimizeOnIdle { get; set; } = false;
         public bool MinimizeToTray { get; set; } = true;
+        public bool ShowZoneGamerSeparately { get; set; } = false;
 
         // Nuevos campos para v1.1.7 (Estabilidad y Perfiles)
         public Dictionary<string, ProfileConfig> PerformanceProfiles { get; set; } = new();
@@ -169,7 +170,8 @@ namespace Wpc_SutilBox.Models
                 Language = "es",
                 IsDarkMode = true,
                 OptimizeOnIdle = false,
-                MinimizeToTray = true
+                MinimizeToTray = true,
+                ShowZoneGamerSeparately = false
             };
 
             // Inicializar perfiles por defecto

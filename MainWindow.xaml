@@ -139,7 +139,8 @@
 
                             <Button Command="{Binding NavigateCommand}"
                                     CommandParameter="ZonaGamer"
-                                    Style="{StaticResource NavButtonStyle}">
+                                    Style="{StaticResource NavButtonStyle}"
+                                    Visibility="{Binding ShowZoneGamerSeparately, Converter={StaticResource BooleanToVisibilityConverter}}">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="♧" Width="22" FontSize="15" Foreground="#9FC1FF" VerticalAlignment="Center"/>
                                     <TextBlock Text="Zona Gamer" VerticalAlignment="Center"/>
@@ -337,11 +338,11 @@
                       ClipToBounds="True">
 
                     <!-- 1. Panel principal -->
-                    <views:DashboardView DataContext="{Binding DashboardViewModel}"
+                    <views:DashboardOverviewView DataContext="{Binding DashboardViewModel}"
                         Visibility="{Binding DataContext.CurrentSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter={x:Static enums:AppSection.Dashboard}}"/>
 
                     <!-- 2. Mi PC -->
-                    <views:PcReviewView DataContext="{Binding PcReviewViewModel}"
+                    <views:PcCenterView
                         Visibility="{Binding DataContext.CurrentSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter={x:Static enums:AppSection.RevisarPC}}"/>
 
                     <!-- 3. Batería -->
@@ -364,8 +365,8 @@
                     <views:UsbStorageView DataContext="{Binding UsbStorageViewModel}"
                         Visibility="{Binding DataContext.CurrentSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter={x:Static enums:AppSection.VerificarUSB}}"/>
 
-                    <!-- 8. Periféricos -->
-                    <views:PeripheralDiagnosticsView DataContext="{Binding PeripheralDiagnosticsViewModel}"
+                    <!-- 8. Periféricos y conexiones -->
+                    <views:ConnectionsCenterView
                         Visibility="{Binding DataContext.CurrentSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter={x:Static enums:AppSection.Periféricos}}"/>
 
                     <!-- 9. Test de red -->
@@ -396,8 +397,8 @@
                     <views:CleaningView DataContext="{Binding StorageViewModel}"
                         Visibility="{Binding DataContext.CurrentSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter={x:Static enums:AppSection.Almacenamiento}}"/>
 
-                    <!-- 16. Desinstalador -->
-                    <views:AplicacionesView DataContext="{Binding ProgramsViewModel}"
+                    <!-- 16. Aplicaciones -->
+                    <views:ApplicationsCenterView
                         Visibility="{Binding DataContext.CurrentSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter={x:Static enums:AppSection.Desinstalador}}"/>
 
                     <!-- 18. Programas y actualizaciones -->
@@ -416,8 +417,8 @@
                     <views:PrivacyView DataContext="{Binding PrivacyViewModel}"
                         Visibility="{Binding DataContext.CurrentSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter={x:Static enums:AppSection.Privacidad}}"/>
 
-                    <!-- 23. Rendimiento -->
-                    <views:RendimientoView
+                    <!-- 23. Rendimiento y herramientas relacionadas -->
+                    <views:PerformanceCenterView
                         Visibility="{Binding DataContext.CurrentSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter={x:Static enums:AppSection.Rendimiento}}"/>
 
                     <!-- 24. Central Deshacer -->
@@ -436,8 +437,8 @@
                     <views:RestoreView
                         Visibility="{Binding DataContext.CurrentSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter={x:Static enums:AppSection.PostFormateo}}"/>
 
-                    <!-- 28. Herramientas -->
-                    <views:ToolboxView
+                    <!-- 28. Centro de control -->
+                    <views:ControlCenterView
                         Visibility="{Binding DataContext.CurrentSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter={x:Static enums:AppSection.Herramientas}}"/>
 
                     <!-- 30. Historial -->
@@ -460,8 +461,7 @@
                     <views:SettingsView
                         Visibility="{Binding DataContext.CurrentSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter={x:Static enums:AppSection.Escala}}"/>
 
-                    <views:SmartScannerView Grid.Row="0" Grid.Column="0"
-                        DataContext="{Binding SmartScannerViewModel}"
+                    <views:MaintenanceCenterView Grid.Row="0" Grid.Column="0"
                         Visibility="{Binding DataContext.CurrentSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter={x:Static enums:AppSection.Escaneo}}"/>
 
                     <views:GamesView Grid.Row="0" Grid.Column="0"

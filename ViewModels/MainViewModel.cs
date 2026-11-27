@@ -72,6 +72,7 @@ namespace Wpc_SutilBox.ViewModels
         private bool _runOnStartup;
         private bool _optimizeOnIdle;
         private bool _minimizeToTray = true;
+        private bool _showZoneGamerSeparately;
         private bool _isDarkMode = true;
         private string _selectedLanguage = "es";
         private string _accentColor = "#3B82F6";
@@ -174,6 +175,11 @@ namespace Wpc_SutilBox.ViewModels
         public bool RunOnStartup { get => _runOnStartup; set => SetSetting(ref _runOnStartup, value); }
         public bool OptimizeOnIdle { get => _optimizeOnIdle; set => SetSetting(ref _optimizeOnIdle, value); }
         public bool MinimizeToTray { get => _minimizeToTray; set => SetSetting(ref _minimizeToTray, value); }
+        public bool ShowZoneGamerSeparately
+        {
+            get => _showZoneGamerSeparately;
+            set => SetSetting(ref _showZoneGamerSeparately, value);
+        }
         public bool IsDarkMode { get => _isDarkMode; set { if (SetProperty(ref _isDarkMode, value) && _settingsReady) { if (Application.Current is App app) app.ChangeTheme(value); _ = SaveSettingsAsync(); } } }
         public string SelectedLanguage { get => _selectedLanguage; set => SetSetting(ref _selectedLanguage, value); }
         public string AccentColor { get => _accentColor; private set => SetProperty(ref _accentColor, value); }
@@ -829,8 +835,10 @@ namespace Wpc_SutilBox.ViewModels
             if (_settingsService == null) return;
             var settings = await _settingsService.LoadAsync();
             _runOnStartup = settings.RunOnStartup; _optimizeOnIdle = settings.OptimizeOnIdle;
-            _minimizeToTray = settings.MinimizeToTray; _isDarkMode = settings.IsDarkMode; _selectedLanguage = settings.Language; _accentColor = settings.AccentColor;
+            _minimizeToTray = settings.MinimizeToTray; _showZoneGamerSeparately = settings.ShowZoneGamerSeparately;
+            _isDarkMode = settings.IsDarkMode; _selectedLanguage = settings.Language; _accentColor = settings.AccentColor;
             OnPropertyChanged(nameof(RunOnStartup)); OnPropertyChanged(nameof(OptimizeOnIdle)); OnPropertyChanged(nameof(MinimizeToTray));
+            OnPropertyChanged(nameof(ShowZoneGamerSeparately));
             OnPropertyChanged(nameof(IsDarkMode)); OnPropertyChanged(nameof(SelectedLanguage)); OnPropertyChanged(nameof(AccentColor));
             _settingsReady = true;
             RefreshLogs();
@@ -847,7 +855,7 @@ namespace Wpc_SutilBox.ViewModels
             var settings = await _settingsService.LoadAsync();
             settings.RunOnStartup = RunOnStartup; settings.OptimizeOnIdle = OptimizeOnIdle;
             settings.MinimizeToTray = MinimizeToTray; settings.IsDarkMode = IsDarkMode; settings.Language = SelectedLanguage;
-            settings.AccentColor = AccentColor;
+            settings.AccentColor = AccentColor; settings.ShowZoneGamerSeparately = ShowZoneGamerSeparately;
             if (_localizationService != null && _localizationService.CurrentLanguage != SelectedLanguage)
                 await _localizationService.SetLanguageAsync(SelectedLanguage);
             await _settingsService.SaveAsync(settings);

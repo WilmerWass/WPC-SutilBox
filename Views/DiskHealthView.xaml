@@ -3,39 +3,147 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:views="clr-namespace:Wpc_SutilBox.Views"
              mc:Ignorable="d" 
-             d:DesignHeight="450" d:DesignWidth="800">
+             d:DesignHeight="620" d:DesignWidth="960">
     <Grid Style="{StaticResource AnimatedViewStyle}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
-        <Grid Grid.Row="0" Margin="0,0,0,14">
+
+        <!-- HEADER UNIFICADO (proto 4.html) -->
+        <Grid Grid.Row="0" Margin="0,0,0,16">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <StackPanel>
-                <TextBlock Text="Salud de discos" Style="{StaticResource HeaderTextStyle}"/>
-                <TextBlock Text="{Binding DiskHealthStatus}" Style="{StaticResource SubHeaderTextStyle}"
-                           Margin="0,6,12,0" TextWrapping="Wrap"/>
+
+            <StackPanel Grid.Column="0">
+                <TextBlock Text="ALMACENAMIENTO UNIFICADO"
+                           FontSize="10"
+                           FontWeight="SemiBold"
+                           Foreground="#43D6E6"/>
+                <TextBlock Text="Discos y espacio"
+                           FontSize="24"
+                           FontWeight="Bold"
+                           Foreground="White"
+                           Margin="0,2,0,2"/>
+                <TextBlock Text="Salud física SMART, análisis de carpetas, mapa proporcional, limpieza segura y archivos duplicados."
+                           FontSize="12"
+                           Foreground="#98A8C7"
+                           TextWrapping="Wrap"/>
             </StackPanel>
-            <Button Grid.Column="1" Content="Actualizar" Command="{Binding RefreshDiskHealthCommand}"
-                    Style="{StaticResource SecondaryButtonStyle}" VerticalAlignment="Center"/>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="↻  Actualizar discos"
+                        Command="{Binding RefreshDiskHealthCommand}"
+                        Style="{StaticResource SecondaryButtonStyle}"
+                        Padding="14,8"/>
+            </StackPanel>
         </Grid>
-        <Grid Grid.Row="1">
-            <DataGrid ItemsSource="{Binding DiskHealth}" AutoGenerateColumns="False"
-                  IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column">
-            <DataGrid.Columns>
-                <DataGridTextColumn Header="Modelo" Binding="{Binding Model}" Width="2*"/>
-                <DataGridTextColumn Header="Capacidad" Binding="{Binding Capacity}" Width="120"/>
-                <DataGridTextColumn Header="Estado SMART" Binding="{Binding SmartStatus}" Width="140"/>
-                <DataGridTextColumn Header="Temperatura °C" Binding="{Binding TemperatureDisplay}" Width="130"/>
-                <DataGridTextColumn Header="Identificador" Binding="{Binding DeviceId}" Width="*"/>
-            </DataGrid.Columns>
-            </DataGrid>
-            <ProgressBar Height="3" VerticalAlignment="Top" IsIndeterminate="True" Panel.ZIndex="1"
-                         Visibility="{Binding IsRefreshingDiskHealth, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-        </Grid>
+
+        <!-- RESUMEN RÁPIDO DE VOLÚMENES -->
+        <ItemsControl Grid.Row="1" ItemsSource="{Binding Volumes}" Margin="0,0,0,14">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <UniformGrid Columns="3"/>
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Border Background="#171F34"
+                            BorderBrush="#2B3855"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            Padding="14"
+                            Margin="0,0,10,6">
+                        <StackPanel>
+                            <Grid>
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" Foreground="White"/>
+                                <TextBlock Text="{Binding FormattedAvailable, StringFormat='{}{0} libres'}"
+                                           HorizontalAlignment="Right"
+                                           FontSize="11"
+                                           FontWeight="SemiBold"
+                                           Foreground="#42D5A2"/>
+                            </Grid>
+                            <TextBlock Text="{Binding Label}"
+                                       FontSize="11"
+                                       Foreground="#98A8C7"
+                                       Margin="0,3,0,8"/>
+                            <ProgressBar Value="{Binding UsedPercentage, Mode=OneWay}"
+                                         Maximum="100"
+                                         Height="6"
+                                         Foreground="#648FFF"
+                                         Background="#2A3550"
+                                         BorderThickness="0"/>
+                            <TextBlock Text="{Binding FormattedTotal, StringFormat='Capacidad total: {0}'}"
+                                       FontSize="11"
+                                       Foreground="#98A8C7"
+                                       Margin="0,6,0,0"/>
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- PESTAÑAS INTERNAS (proto 4.html) -->
+        <TabControl Grid.Row="2">
+            <TabItem Header="Salud y SMART">
+                <Grid Margin="0,8,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0"
+                               Text="{Binding DiskHealthStatus}"
+                               Foreground="#98A8C7"
+                               FontSize="12"
+                               Margin="0,0,0,10"
+                               TextWrapping="Wrap"/>
+
+                    <Border Grid.Row="1"
+                            Background="#171F34"
+                            BorderBrush="#2B3855"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            Padding="8">
+                        <Grid>
+                            <DataGrid ItemsSource="{Binding DiskHealth}" AutoGenerateColumns="False"
+                                      IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Modelo" Binding="{Binding Model}" Width="2*"/>
+                                    <DataGridTextColumn Header="Capacidad" Binding="{Binding Capacity}" Width="120"/>
+                                    <DataGridTextColumn Header="Estado SMART" Binding="{Binding SmartStatus}" Width="140"/>
+                                    <DataGridTextColumn Header="Temperatura °C" Binding="{Binding TemperatureDisplay}" Width="130"/>
+                                    <DataGridTextColumn Header="Identificador" Binding="{Binding DeviceId}" Width="*"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <ProgressBar Height="3" VerticalAlignment="Top" IsIndeterminate="True" Panel.ZIndex="1"
+                                         Foreground="#43D6E6"
+                                         Visibility="{Binding IsRefreshingDiskHealth, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="Analizar almacenamiento">
+                <views:CleaningView DataContext="{Binding DataContext.StorageViewModel, RelativeSource={RelativeSource AncestorType=Window}}"/>
+            </TabItem>
+
+            <TabItem Header="Mapa de espacio">
+                <views:SpaceMapView DataContext="{Binding DataContext.SpaceMapViewModel, RelativeSource={RelativeSource AncestorType=Window}}"/>
+            </TabItem>
+
+            <TabItem Header="Limpieza segura">
+                <views:CleanupView DataContext="{Binding DataContext.CleanupViewModel, RelativeSource={RelativeSource AncestorType=Window}}"/>
+            </TabItem>
+
+            <TabItem Header="Archivos duplicados">
+                <views:DuplicateFilesView DataContext="{Binding DataContext.DuplicateFilesViewModel, RelativeSource={RelativeSource AncestorType=Window}}"/>
+            </TabItem>
+        </TabControl>
     </Grid>
 </UserControl>

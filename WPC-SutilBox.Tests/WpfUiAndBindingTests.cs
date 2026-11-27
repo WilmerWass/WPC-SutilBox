@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -13,6 +14,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Wpc_SutilBox.Core;
 using Wpc_SutilBox.Models;
 using Wpc_SutilBox.ViewModels;
+using Wpc_SutilBox.Views;
 using Xunit;
 
 namespace Wpc_SutilBox.Tests;
@@ -155,6 +157,36 @@ public class WpfUiAndBindingTests
                     renderedSections.Add(section.ToString());
                 }
 
+                AssertTabHeaders<PcCenterView>(content, mainVm, AppSection.RevisarPC,
+                    "Resumen del equipo", "Batería", "Drivers", "Información del sistema", "Temperatura");
+                AssertTabHeaders<DiskHealthView>(content, mainVm, AppSection.SaludDiscos,
+                    "Salud y SMART", "Analizar almacenamiento", "Mapa de espacio", "Limpieza segura", "Archivos duplicados");
+                AssertTabHeaders<ConnectionsCenterView>(content, mainVm, AppSection.Periféricos, "Periféricos", "USB", "Red");
+                AssertTabHeaders<PerformanceCenterView>(content, mainVm, AppSection.Rendimiento,
+                    "Rendimiento", "Benchmark", "Editor de perfiles", "Zona Gamer", "Gestión de procesos", "Servicios de Windows");
+                AssertTabHeaders<ApplicationsCenterView>(content, mainVm, AppSection.Desinstalador,
+                    "Instaladas", "Actualizaciones", "Inicio de Windows", "Bloatware potencial");
+                AssertTabHeaders<MaintenanceCenterView>(content, mainVm, AppSection.Escaneo,
+                    "Escáner inteligente", "Reparación y diagnóstico", "Seguridad de Windows", "Privacidad", "Optimizaciones",
+                    "Compatibilidad Windows 11", "Puntos de restauración", "Backup para formatear", "Post-formateo", "Mantenimiento avanzado");
+                AssertTabHeaders<ControlCenterView>(content, mainVm, AppSection.Herramientas,
+                    "Historial y deshacer", "Informes y logs", "Herramientas internas", "Acerca de");
+
+                mainVm.CurrentSection = AppSection.Dashboard;
+                content.UpdateLayout();
+                PumpDispatcher();
+                var dashboard = FindVisualChild<DashboardOverviewView>(content);
+                Assert.NotNull(dashboard);
+                var dashboardLabels = FindVisualChildren<TextBlock>(dashboard!)
+                    .Select(textBlock => textBlock.Text)
+                    .ToArray();
+                Assert.Contains("Resumen de tu equipo", dashboardLabels);
+                Assert.Contains(dashboardLabels, label =>
+                    label.StartsWith("Atención recomendada", StringComparison.Ordinal));
+                Assert.Contains("Limpieza rápida", dashboardLabels);
+                Assert.Contains("Programas de inicio", dashboardLabels);
+                Assert.DoesNotContain("🔬 Salud de tu PC", dashboardLabels);
+
                 // Minimum window size test (900x560)
                 mainVm.CurrentSection = AppSection.Dashboard;
                 content.UpdateLayout();
@@ -210,5 +242,70 @@ public class WpfUiAndBindingTests
         };
         timer.Start();
         Dispatcher.PushFrame(frame);
+    }
+
+    private static void AssertTabHeaders<TCenter>(FrameworkElement root, MainViewModel viewModel, AppSection section, params string[] expectedHeaders)
+        where TCenter : FrameworkElement
+    {
+        viewModel.CurrentSection = section;
+        root.UpdateLayout();
+        PumpDispatcher();
+
+        var center = FindVisualChild<TCenter>(root);
+        Assert.NotNull(center);
+
+        var tabs = center!.FindName("ModuleTabs") as System.Windows.Controls.TabControl
+                   ?? FindLogicalChild<System.Windows.Controls.TabControl>(center);
+        Assert.NotNull(tabs);
+        Assert.Equal(expectedHeaders, tabs!.Items.OfType<TabItem>().Select(item => item.Header?.ToString()));
+    }
+
+    private static T? FindLogicalChild<T>(DependencyObject parent)
+        where T : DependencyObject
+    {
+        foreach (var child in LogicalTreeHelper.GetChildren(parent))
+        {
+            if (child is not DependencyObject dependencyChild)
+                continue;
+
+            if (dependencyChild is T matchingElement)
+                return matchingElement;
+
+            var match = FindLogicalChild<T>(dependencyChild);
+            if (match != null)
+                return match;
+        }
+
+        return null;
+    }
+
+    private static T? FindVisualChild<T>(DependencyObject parent)
+        where T : DependencyObject
+    {
+        if (parent is T matchingElement)
+            return matchingElement;
+
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            var match = FindVisualChild<T>(child);
+            if (match != null)
+                return match;
+        }
+
+        return null;
+    }
+
+    private static IEnumerable<T> FindVisualChildren<T>(DependencyObject parent)
+        where T : DependencyObject
+    {
+        if (parent is T matchingElement)
+            yield return matchingElement;
+
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            foreach (var child in FindVisualChildren<T>(VisualTreeHelper.GetChild(parent, i)))
+                yield return child;
+        }
     }
 }

@@ -35,6 +35,10 @@ namespace Wpc_SutilBox.ViewModels
         private bool _isBusy;
         private SecurityStatus _securityStatus = new();
         private SystemInfo? _systemInfo;
+        private StorageVolumeInfo? _systemVolume;
+        private string _diskHealthSummary = "No disponible";
+        private string _diskHealthDetail = "El estado SMART no está disponible.";
+        private string _diskHealthTemperatureText = "Temp: No disp.";
 
         // Saludo contextual
         private string _greetingMessage = "Bienvenido";
@@ -56,6 +60,10 @@ namespace Wpc_SutilBox.ViewModels
         public bool IsBusy { get => _isBusy; private set => SetProperty(ref _isBusy, value); }
         public SecurityStatus SecurityStatus { get => _securityStatus; private set => SetProperty(ref _securityStatus, value); }
         public SystemInfo? SystemInfo { get => _systemInfo; private set => SetProperty(ref _systemInfo, value); }
+        public StorageVolumeInfo? SystemVolume { get => _systemVolume; private set => SetProperty(ref _systemVolume, value); }
+        public string DiskHealthSummary { get => _diskHealthSummary; private set => SetProperty(ref _diskHealthSummary, value); }
+        public string DiskHealthDetail { get => _diskHealthDetail; private set => SetProperty(ref _diskHealthDetail, value); }
+        public string DiskHealthTemperatureText { get => _diskHealthTemperatureText; private set => SetProperty(ref _diskHealthTemperatureText, value); }
         public ObservableCollection<DiskHealthInfo> Disks { get; } = new();
 
         public string GreetingMessage { get => _greetingMessage; private set => SetProperty(ref _greetingMessage, value); }
@@ -72,6 +80,9 @@ namespace Wpc_SutilBox.ViewModels
         public int HealthChecksOk { get => _healthChecksOk; private set => SetProperty(ref _healthChecksOk, value); }
         public int HealthWarnings { get => _healthWarnings; private set => SetProperty(ref _healthWarnings, value); }
         public int HealthCritical { get => _healthCritical; private set => SetProperty(ref _healthCritical, value); }
+        public string AttentionHeading => Alerts.Count > 0
+            ? $"Atención recomendada ({Alerts.Count} hallazgos con evidencia)"
+            : "Todo en orden · Sin alertas de recursos ni espacio";
 
         // Alertas dinámicas
         public ObservableCollection<DashboardAlert> Alerts { get; } = new();
@@ -172,17 +183,21 @@ namespace Wpc_SutilBox.ViewModels
                 try
                 {
                     var volumes = _storageScanService.GetVolumes();
-                    if (volumes.Count > 0)
+                    var systemDrive = Path.GetPathRoot(Environment.SystemDirectory);
+                    SystemVolume = volumes.FirstOrDefault(volume =>
+                        string.Equals(volume.Name, systemDrive, StringComparison.OrdinalIgnoreCase))
+                        ?? volumes.FirstOrDefault();
+                    if (SystemVolume is { TotalBytes: > 0 })
                     {
-                        var sysVolume = volumes[0];
-                        if (sysVolume.TotalBytes > 0)
-                        {
-                            var pct = (double)sysVolume.UsedBytes / sysVolume.TotalBytes * 100;
-                            DiskUsageText = $"{pct:F0}%";
-                        }
+                        DiskUsageText = $"{SystemVolume.UsedPercentage:F0}%";
                     }
+                    else DiskUsageText = null;
                 }
-                catch { DiskUsageText = null; }
+                catch
+                {
+                    SystemVolume = null;
+                    DiskUsageText = null;
+                }
 
                 // Batería
                 var battery = await _batteryService.GetBatteryStatusAsync();
@@ -193,6 +208,7 @@ namespace Wpc_SutilBox.ViewModels
                 Disks.Clear();
                 var disks = await _diskHealthService.GetDiskHealthAsync();
                 foreach (var disk in disks) Disks.Add(disk);
+                UpdateDiskHealthSummary();
 
                 // Seguridad
                 await LoadSecurityStatusAsync();
@@ -215,6 +231,38 @@ namespace Wpc_SutilBox.ViewModels
             }
         }
 
+        private void UpdateDiskHealthSummary()
+        {
+            var knownDisks = Disks.Where(disk => disk.SmartStatusKnown).ToList();
+            if (knownDisks.Count == 0)
+            {
+                DiskHealthSummary = "No disponible";
+                DiskHealthDetail = Disks.Count == 0
+                    ? "No se detectaron unidades físicas."
+                    : "No se pudo consultar el estado SMART.";
+            }
+            else if (knownDisks.Any(disk => !disk.SmartOk))
+            {
+                DiskHealthSummary = "Revisar";
+                DiskHealthDetail = $"SMART requiere atención en {knownDisks.Count} de {Disks.Count} unidades.";
+            }
+            else if (knownDisks.Count < Disks.Count)
+            {
+                DiskHealthSummary = "Parcial";
+                DiskHealthDetail = $"SMART correcto en {knownDisks.Count} de {Disks.Count} unidades.";
+            }
+            else
+            {
+                DiskHealthSummary = "Correcto";
+                DiskHealthDetail = $"SMART correcto · {Disks.Count} {(Disks.Count == 1 ? "unidad" : "unidades")}.";
+            }
+
+            var diskWithTemperature = Disks.FirstOrDefault(disk => disk.Temperature > 0);
+            DiskHealthTemperatureText = diskWithTemperature == null
+                ? "Temp: No disp."
+                : $"Temp: {diskWithTemperature.Temperature} °C";
+        }
+
         private async Task CalculateHealthScoreAndAlertsAsync()
         {
             Alerts.Clear();
@@ -230,7 +278,7 @@ namespace Wpc_SutilBox.ViewModels
                 {
                     Severity = IssueSeverity.Critical,
                     Title = "Uso de CPU muy alto",
-                    Description = $"La CPU está al {CpuUsage:F0}%, lo que puede indicar un proceso problemático.",
+                    Description = $"La CPU está al {CpuUsage:F0}%. Revisa primero qué proceso la consume y cierra solo aplicaciones que no estés usando.",
                     ActionLabel = "Ver procesos",
                     NavigateTo = "Rendimiento"
                 });
@@ -242,7 +290,7 @@ namespace Wpc_SutilBox.ViewModels
                 {
                     Severity = IssueSeverity.Warning,
                     Title = "Uso de CPU elevado",
-                    Description = $"La CPU está al {CpuUsage:F0}%. Considera cerrar aplicaciones innecesarias.",
+                    Description = $"La CPU está al {CpuUsage:F0}%. Cierra aplicaciones innecesarias y revisa procesos o inicio automático.",
                     ActionLabel = "Ver procesos",
                     NavigateTo = "Rendimiento"
                 });
@@ -257,7 +305,7 @@ namespace Wpc_SutilBox.ViewModels
                 {
                     Severity = IssueSeverity.Critical,
                     Title = "Memoria RAM casi agotada",
-                    Description = $"La RAM está al {RamUsage:F0}%. Cierra aplicaciones para liberar memoria.",
+                    Description = $"La RAM está al {RamUsage:F0}%. Cierra aplicaciones abiertas que no uses. Si ocurre siempre, una ampliación puede ayudar después de comprobar los módulos compatibles.",
                     ActionLabel = "Ver procesos",
                     NavigateTo = "Rendimiento"
                 });
@@ -265,45 +313,48 @@ namespace Wpc_SutilBox.ViewModels
             else if (RamUsage > 70)
             {
                 warnings++;
+                Alerts.Add(new DashboardAlert
+                {
+                    Severity = IssueSeverity.Warning,
+                    Title = "Uso de RAM elevado",
+                    Description = $"La RAM está al {RamUsage:F0}%. Revisa qué consume memoria y el número de programas ejecutándose.",
+                    ActionLabel = "Ver procesos",
+                    NavigateTo = "Rendimiento"
+                });
             }
             else ok++;
 
             // Check 3: Disk usage
             try
             {
-                var volumes = _storageScanService.GetVolumes();
-                if (volumes.Count > 0)
+                if (SystemVolume is { TotalBytes: > 0 } sysVolume)
                 {
-                    var sysVolume = volumes[0];
-                    if (sysVolume.TotalBytes > 0)
+                    var pct = (double)sysVolume.UsedBytes / sysVolume.TotalBytes * 100;
+                    if (pct > 90)
                     {
-                        var pct = (double)sysVolume.UsedBytes / sysVolume.TotalBytes * 100;
-                        if (pct > 90)
+                        criticals++;
+                        Alerts.Add(new DashboardAlert
                         {
-                            criticals++;
-                            Alerts.Add(new DashboardAlert
-                            {
-                                Severity = IssueSeverity.Critical,
-                                Title = "Disco casi lleno",
-                                Description = $"El disco tiene un {pct:F0}% de uso. Necesitas liberar espacio.",
-                                ActionLabel = "Liberar espacio",
-                                NavigateTo = "Limpieza"
-                            });
-                        }
-                        else if (pct > 80)
-                        {
-                            warnings++;
-                            Alerts.Add(new DashboardAlert
-                            {
-                                Severity = IssueSeverity.Warning,
-                                Title = "Disco con alto uso",
-                                Description = $"El disco tiene un {pct:F0}% de uso. Considera limpiar archivos innecesarios.",
-                                ActionLabel = "Liberar espacio",
-                                NavigateTo = "Limpieza"
-                            });
-                        }
-                        else ok++;
+                            Severity = IssueSeverity.Critical,
+                            Title = "Disco casi lleno",
+                            Description = $"El disco tiene un {pct:F0}% de uso. Necesitas liberar espacio.",
+                            ActionLabel = "Liberar espacio",
+                            NavigateTo = "Limpieza"
+                        });
                     }
+                    else if (pct > 80)
+                    {
+                        warnings++;
+                        Alerts.Add(new DashboardAlert
+                        {
+                            Severity = IssueSeverity.Warning,
+                            Title = "Disco con alto uso",
+                            Description = $"El disco tiene un {pct:F0}% de uso. Considera limpiar archivos innecesarios.",
+                            ActionLabel = "Liberar espacio",
+                            NavigateTo = "Limpieza"
+                        });
+                    }
+                    else ok++;
                 }
             }
             catch { /* Una lectura fallida no se considera un resultado saludable. */ }
@@ -371,6 +422,7 @@ namespace Wpc_SutilBox.ViewModels
                 ? Math.Clamp(100 - (warnings * 10) - (criticals * 25), 0, 100)
                 : null;
             while (Alerts.Count > 3) Alerts.RemoveAt(Alerts.Count - 1);
+            OnPropertyChanged(nameof(AttentionHeading));
             HealthChecksOk = ok;
             HealthWarnings = warnings;
             HealthCritical = criticals;
@@ -427,6 +479,7 @@ namespace Wpc_SutilBox.ViewModels
                         });
                     }
                 }
+                OnPropertyChanged(nameof(AttentionHeading));
 
                 RecentActivities.Insert(0, new ActivityItem
                 {
@@ -477,6 +530,8 @@ namespace Wpc_SutilBox.ViewModels
                         var snap = await _monitoringService.GetGlobalUsageAsync(token);
                         if (snap.CpuUsage.HasValue) CpuUsage = snap.CpuUsage.Value;
                         if (snap.RamUsage.HasValue) RamUsage = snap.RamUsage.Value;
+                        await CalculateHealthScoreAndAlertsAsync();
+                        StatusMessage = $"Última actualización: {DateTime.Now:HH:mm:ss}";
                     }
                     catch (OperationCanceledException) { break; }
                     catch { /* Silenciar errores de monitoreo */ }
