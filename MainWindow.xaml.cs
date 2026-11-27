@@ -58,7 +58,7 @@ public partial class MainWindow : Window
         _sidebarExpanded = !_sidebarExpanded;
 
         SidebarColumn.Width = _sidebarExpanded
-            ? new GridLength(235)
+            ? new GridLength(256)
             : new GridLength(72);
 
         _logService.Info(

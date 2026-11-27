@@ -271,6 +271,8 @@ namespace Wpc_SutilBox.ViewModels
 
         public string ApplicationVersionLabel => $"Versión {ApplicationVersion}";
 
+        public string LastUpdatedLabel => $"Equipo local · {DateTime.Now:HH:mm}";
+
         public string AboutDescription =>
             $"Versión {ApplicationVersion} — Suite integral de mantenimiento y diagnóstico de Windows.";
 
@@ -282,6 +284,7 @@ namespace Wpc_SutilBox.ViewModels
                 if (SetProperty(ref _currentSection, value))
                 {
                     OnPropertyChanged(nameof(CurrentSectionTitle));
+                    OnPropertyChanged(nameof(LastUpdatedLabel));
                     _logService?.Info($"[Navegación] CurrentSection cambió a: {value}");
                     WriteLog($"[Navegación] Sección activa: {value}");
                 }
@@ -290,15 +293,15 @@ namespace Wpc_SutilBox.ViewModels
 
         public string CurrentSectionTitle => CurrentSection switch
         {
-            AppSection.Dashboard => "Panel principal",
+            AppSection.Dashboard => "Inicio",
             AppSection.RevisarPC => "Mi PC",
             AppSection.EditorPerfiles => "Editor de perfiles",
             AppSection.Batería => "Batería",
             AppSection.Benchmark => "Benchmark",
             AppSection.Drivers => "Drivers",
-            AppSection.SaludDiscos => "Salud de discos",
+            AppSection.SaludDiscos => "Discos y espacio",
             AppSection.VerificarUSB => "Verificar USB",
-            AppSection.Periféricos => "Periféricos",
+            AppSection.Periféricos => "Periféricos y conexiones",
             AppSection.TestRed => "Test de red",
             AppSection.RepararWindows => "Reparar Windows",
             AppSection.CompatibilidadWin11 => "Compatibilidad Windows 11",
@@ -306,7 +309,7 @@ namespace Wpc_SutilBox.ViewModels
             AppSection.Limpieza => "Limpieza",
             AppSection.MapaEspacio => "Mapa del disco",
             AppSection.Almacenamiento => "Almacenamiento",
-            AppSection.Desinstalador => "Aplicaciones instaladas",
+            AppSection.Desinstalador => "Aplicaciones",
             AppSection.Bloatware => "Bloatware",
             AppSection.ProgramasInstalar or AppSection.ProgramasActualizar => "Programas y actualizaciones",
             AppSection.InicioWindows => "Inicio de Windows",
@@ -318,12 +321,14 @@ namespace Wpc_SutilBox.ViewModels
             AppSection.BackupFormatear => "Backup para formatear",
             AppSection.PostFormateo => "Post-formateo",
             AppSection.Red => "Red",
-            AppSection.Herramientas => "Herramientas",
+            AppSection.Herramientas => "Centro de control",
             AppSection.Historial => "Historial",
             AppSection.Configuracion => "Configuración",
             AppSection.Hardware => "Hardware",
+            AppSection.Escaneo => "Windows y mantenimiento",
             AppSection.AcercaDe => "Acerca de",
             AppSection.Escala => "Tamaño de letra",
+            AppSection.ZonaGamer => "Zona Gamer",
             _ => "Centro de control"
         };
 

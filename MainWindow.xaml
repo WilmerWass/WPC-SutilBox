@@ -29,12 +29,12 @@
             <!-- ========================================================= -->
 
             <Grid.ColumnDefinitions>
-                <ColumnDefinition x:Name="SidebarColumn" Width="235"/>
+                <ColumnDefinition x:Name="SidebarColumn" Width="256"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
             <!-- ========================================================= -->
-            <!-- SIDEBAR ÚNICO Y UNIFICADO                                 -->
+            <!-- SIDEBAR ÚNICO Y UNIFICADO (proto 4.html)                  -->
             <!-- ========================================================= -->
 
             <Border Grid.Column="0"
@@ -50,21 +50,25 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <!-- BOTÓN CONTRAER / EXPANDIR -->
-                    <Grid Grid.Row="0" Margin="18,18,18,12">
-                        <TextBlock Text="WPC SutilBox" 
-                                   FontSize="16" 
-                                   FontWeight="Bold" 
-                                   Foreground="{DynamicResource TextPrimaryBrush}" 
-                                   VerticalAlignment="Center" 
-                                   HorizontalAlignment="Left"/>
-                        
-                        <Button Width="36"
-                                Height="36"
+                    <!-- MARCA Y BOTÓN CONTRAER / EXPANDIR -->
+                    <Grid Grid.Row="0" Margin="18,18,14,16">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="WPC "
+                                       FontSize="19"
+                                       FontWeight="ExtraBold"
+                                       Foreground="White"/>
+                            <TextBlock Text="SutilBox"
+                                       FontSize="19"
+                                       FontWeight="ExtraBold"
+                                       Foreground="#43D6E6"/>
+                        </StackPanel>
+
+                        <Button Width="32"
+                                Height="32"
                                 HorizontalAlignment="Right"
                                 Content="☰"
                                 ToolTip="Expandir / contraer menú"
-                                Background="{DynamicResource SurfaceElevatedBrush}"
+                                Background="{DynamicResource SurfaceHoverBrush}"
                                 Foreground="{DynamicResource TextSecondaryBrush}"
                                 BorderThickness="0"
                                 Cursor="Hand"
@@ -72,7 +76,7 @@
                     </Grid>
 
                     <!-- ================================================= -->
-                    <!-- NAVEGACIÓN                                        -->
+                    <!-- NAVEGACIÓN PLANA POR GRUPOS (proto 4.html)        -->
                     <!-- ================================================= -->
 
                     <ScrollViewer Grid.Row="1"
@@ -80,238 +84,132 @@
                                   HorizontalScrollBarVisibility="Disabled">
 
                         <StackPanel Margin="12,0">
-                            <StackPanel.Resources>
-                                <Style TargetType="Button" BasedOn="{StaticResource NavButtonStyle}">
-                                    <Setter Property="FontSize" Value="13"/>
-                                    <Setter Property="Padding" Value="12,6"/>
-                                </Style>
-                            </StackPanel.Resources>
-
-                            <TextBlock Text="ZONA GAMER" Margin="10,0,0,8" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}"/>
-                            <Button Content="Biblioteca de juegos" Command="{Binding NavigateCommand}" CommandParameter="ZonaGamer" Style="{StaticResource NavButtonStyle}"/>
 
                             <!-- PRINCIPAL -->
                             <TextBlock Text="PRINCIPAL"
-                                       Margin="10,0,0,8"
+                                       Margin="12,4,0,6"
                                        FontSize="10"
                                        FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextMutedBrush}"/>
+                                       Foreground="#7586AA"/>
 
-                            <Button Content="🏠   Panel principal"
-                                    Command="{Binding NavigateCommand}"
+                            <Button Command="{Binding NavigateCommand}"
                                     CommandParameter="Dashboard"
-                                    Style="{StaticResource NavButtonStyle}"/>
+                                    Style="{StaticResource NavButtonStyle}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="⌂" Width="22" FontSize="15" Foreground="#9FC1FF" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Inicio" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
 
-                            <Button Content="🖥️   Mi PC"
-                                    Command="{Binding NavigateCommand}"
+                            <Button Command="{Binding NavigateCommand}"
                                     CommandParameter="RevisarPC"
-                                    Style="{StaticResource NavButtonStyle}"/>
+                                    Style="{StaticResource NavButtonStyle}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="▣" Width="22" FontSize="14" Foreground="#9FC1FF" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Mi PC" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
 
-                            <!-- MANTENIMIENTO DIARIO -->
-                            <TextBlock Text="MANTENIMIENTO"
-                                       Margin="10,20,0,8"
-                                       FontSize="10"
-                                       FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextMutedBrush}"/>
-
-                            <Button Content="🧹   Liberar espacio"
-                                    Command="{Binding NavigateCommand}"
-                                    CommandParameter="Limpieza"
-                                    Style="{StaticResource NavButtonStyle}"/>
-
-                            <Button Content="📊   Analizar almacenamiento"
-                                    Command="{Binding NavigateCommand}"
-                                    CommandParameter="Almacenamiento"
-                                    Style="{StaticResource NavButtonStyle}"/>
-
-                            <Button Content="🗺️   Mapa de carpetas"
-                                    Command="{Binding NavigateCommand}"
-                                    CommandParameter="MapaEspacio"
-                                    Style="{StaticResource NavButtonStyle}"/>
-
-                            <Button Content="📄   Archivos duplicados"
-                                    Command="{Binding NavigateCommand}"
-                                    CommandParameter="ArchivosDuplicados"
-                                    Style="{StaticResource NavButtonStyle}"/>
-
-                            <Button Content="📦   Aplicaciones instaladas"
-                                    Command="{Binding NavigateCommand}"
-                                    CommandParameter="Desinstalador"
-                                    Style="{StaticResource NavButtonStyle}"/>
-
-                            <Button Content="📦   Programas y actualizaciones"
-                                    Command="{Binding NavigateCommand}"
-                                    CommandParameter="ProgramasActualizar"
-                                    Style="{StaticResource NavButtonStyle}"/>
-
-                            <Button Content="🚀   Inicio de Windows"
-                                    Command="{Binding NavigateCommand}"
-                                    CommandParameter="InicioWindows"
-                                    Style="{StaticResource NavButtonStyle}"/>
-
-                            <!-- DIAGNÓSTICO -->
-                            <TextBlock Text="DIAGNÓSTICO"
-                                       Margin="10,20,0,8"
-                                       FontSize="10"
-                                       FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextMutedBrush}"/>
-
-                            <Button Content="🔋   Batería"
-                                    Command="{Binding NavigateCommand}"
-                                    CommandParameter="Batería"
-                                    Style="{StaticResource NavButtonStyle}"/>
-
-                            <Button Content="⚡   Benchmark"
-                                    Command="{Binding NavigateCommand}"
-                                    CommandParameter="Benchmark"
-                                    Style="{StaticResource NavButtonStyle}"/>
-
-                            <Button Content="🧩   Drivers"
-                                    Command="{Binding NavigateCommand}"
-                                    CommandParameter="Drivers"
-                                    Style="{StaticResource NavButtonStyle}"/>
-
-                            <Button Content="💾   Salud de discos"
-                                    Command="{Binding NavigateCommand}"
+                            <Button Command="{Binding NavigateCommand}"
                                     CommandParameter="SaludDiscos"
-                                    Style="{StaticResource NavButtonStyle}"/>
+                                    Style="{StaticResource NavButtonStyle}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="▤" Width="22" FontSize="14" Foreground="#9FC1FF" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Discos y espacio" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
 
-                            <Button Content="🔌   Verificar USB"
-                                    Command="{Binding NavigateCommand}"
-                                    CommandParameter="VerificarUSB"
-                                    Style="{StaticResource NavButtonStyle}"/>
-
-                            <Button Content="🖱️   Periféricos"
-                                    Command="{Binding NavigateCommand}"
+                            <Button Command="{Binding NavigateCommand}"
                                     CommandParameter="Periféricos"
-                                    Style="{StaticResource NavButtonStyle}"/>
+                                    Style="{StaticResource NavButtonStyle}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="⌘" Width="22" FontSize="14" Foreground="#9FC1FF" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Periféricos y conexiones" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
 
-                            <Button Content="🌐   Test de red"
-                                    Command="{Binding NavigateCommand}"
-                                    CommandParameter="TestRed"
-                                    Style="{StaticResource NavButtonStyle}"/>
-
-                            <Button Content="🔧   Reparar Windows"
-                                    Command="{Binding NavigateCommand}"
-                                    CommandParameter="RepararWindows"
-                                    Style="{StaticResource NavButtonStyle}"/>
-
-                            <Button Content="🪟   Compatibilidad Win 11"
-                                    Command="{Binding NavigateCommand}"
-                                    CommandParameter="CompatibilidadWin11"
-                                    Style="{StaticResource NavButtonStyle}"/>
-
-                            <Button Content="🔬   Escáner inteligente"
-                                    Command="{Binding NavigateCommand}"
-                                    CommandParameter="Escaneo"
-                                    Style="{StaticResource NavButtonStyle}"/>
-
-                            <!-- OPTIMIZACIÓN -->
-                            <TextBlock Text="OPTIMIZACIÓN"
-                                       Margin="10,20,0,8"
-                                       FontSize="10"
-                                       FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextMutedBrush}"/>
-
-                            <Button Content="⚙️   Optimizaciones"
-                                    Command="{Binding NavigateCommand}"
-                                    CommandParameter="Optimizaciones"
-                                    Style="{StaticResource NavButtonStyle}"/>
-
-                            <Button Content="🔒   Privacidad"
-                                    Command="{Binding NavigateCommand}"
-                                    CommandParameter="Privacidad"
-                                    Style="{StaticResource NavButtonStyle}"/>
-
-                            <Button Content="🎮   Rendimiento"
-                                    Command="{Binding NavigateCommand}"
+                            <Button Command="{Binding NavigateCommand}"
                                     CommandParameter="Rendimiento"
-                                    Style="{StaticResource NavButtonStyle}"/>
+                                    Style="{StaticResource NavButtonStyle}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="⌁" Width="22" FontSize="15" Foreground="#9FC1FF" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Rendimiento" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
 
-                            <Button Content="↩️   Central Deshacer"
-                                    Command="{Binding NavigateCommand}"
-                                    CommandParameter="CentralDeshacer"
-                                    Style="{StaticResource NavButtonStyle}"/>
+                            <Button Command="{Binding NavigateCommand}"
+                                    CommandParameter="ZonaGamer"
+                                    Style="{StaticResource NavButtonStyle}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="♧" Width="22" FontSize="15" Foreground="#9FC1FF" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Zona Gamer" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
 
-                            <Button Content="💿   Puntos de restauración"
-                                    Command="{Binding NavigateCommand}"
-                                    CommandParameter="PuntosRestauracion"
-                                    Style="{StaticResource NavButtonStyle}"/>
-
-                            <!-- BACKUP -->
-                            <TextBlock Text="BACKUP &amp; RESTAURACIÓN"
-                                       Margin="10,20,0,8"
+                            <!-- GESTIÓN -->
+                            <TextBlock Text="GESTIÓN"
+                                       Margin="12,18,0,6"
                                        FontSize="10"
                                        FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextMutedBrush}"/>
+                                       Foreground="#7586AA"/>
 
-                            <Button Content="💽   Backup para formatear"
-                                    Command="{Binding NavigateCommand}"
-                                    CommandParameter="BackupFormatear"
-                                    Style="{StaticResource NavButtonStyle}"/>
+                            <Button Command="{Binding NavigateCommand}"
+                                    CommandParameter="Desinstalador"
+                                    Style="{StaticResource NavButtonStyle}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="▦" Width="22" FontSize="14" Foreground="#9FC1FF" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Aplicaciones" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
 
-                            <Button Content="🔧   Post-formateo"
-                                    Command="{Binding NavigateCommand}"
-                                    CommandParameter="PostFormateo"
-                                    Style="{StaticResource NavButtonStyle}"/>
+                            <Button Command="{Binding NavigateCommand}"
+                                    CommandParameter="Escaneo"
+                                    Style="{StaticResource NavButtonStyle}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="⚙" Width="22" FontSize="14" Foreground="#9FC1FF" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Windows y mantenimiento" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
 
-                            <!-- SISTEMA -->
-                            <TextBlock Text="SISTEMA"
-                                       Margin="10,20,0,8"
-                                       FontSize="10"
-                                       FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextMutedBrush}"/>
-
-                            <Button Content="📋   Historial"
-                                    Command="{Binding NavigateCommand}"
-                                    CommandParameter="Historial"
-                                    Style="{StaticResource NavButtonStyle}"/>
-
-                            <Button Content="⚙️   Configuración"
-                                    Command="{Binding NavigateCommand}"
-                                    CommandParameter="Configuracion"
-                                    Style="{StaticResource NavButtonStyle}"/>
-
-                            <Button Content="ℹ️   Acerca de"
-                                    Command="{Binding NavigateCommand}"
-                                    CommandParameter="AcercaDe"
-                                    Style="{StaticResource NavButtonStyle}"/>
-
-                            <Button Content="🔤   Tamaño de letra"
-                                    Command="{Binding NavigateCommand}"
-                                    CommandParameter="Escala"
-                                    Style="{StaticResource NavButtonStyle}"/>
+                            <Button Command="{Binding NavigateCommand}"
+                                    CommandParameter="Herramientas"
+                                    Style="{StaticResource NavButtonStyle}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="▧" Width="22" FontSize="14" Foreground="#9FC1FF" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Centro de control" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
                         </StackPanel>
 
                     </ScrollViewer>
 
                     <!-- ================================================= -->
-                    <!-- PARTE INFERIOR                                    -->
+                    <!-- CONFIGURACIÓN FIJA AL PIE (proto 4.html)          -->
                     <!-- ================================================= -->
 
-                    <StackPanel Grid.Row="2"
-                                Margin="12,10,12,16">
+                    <Border Grid.Row="2"
+                            Margin="12,10,12,14"
+                            Padding="0,10,0,0"
+                            BorderBrush="{DynamicResource BorderSubtleBrush}"
+                            BorderThickness="0,1,0,0">
 
-                        <Border Margin="8,10,8,0"
-                                Padding="10"
-                                CornerRadius="8"
-                                Background="{DynamicResource BackgroundBrush}">
+                        <StackPanel>
+                            <Button Command="{Binding NavigateCommand}"
+                                    CommandParameter="Configuracion"
+                                    Style="{StaticResource NavButtonStyle}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="⚙" Width="22" FontSize="14" Foreground="#9FC1FF" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Configuración" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
 
-                            <StackPanel>
-                                <TextBlock Text="{Binding ApplicationVersionLabel}"
-                                           FontSize="10"
-                                           Foreground="{DynamicResource TextMutedBrush}"/>
+                            <TextBlock Text="{Binding ApplicationVersionLabel}"
+                                       Margin="14,6,0,0"
+                                       FontSize="10"
+                                       Foreground="{DynamicResource TextMutedBrush}"/>
+                        </StackPanel>
 
-                                <TextBlock Text="Suite integral de mantenimiento."
-                                           Margin="0,3,0,0"
-                                           FontSize="10"
-                                           TextWrapping="Wrap"
-                                           Foreground="{DynamicResource TextSecondaryBrush}"/>
-                            </StackPanel>
-
-                        </Border>
-
-                    </StackPanel>
+                    </Border>
 
                 </Grid>
 
@@ -325,18 +223,18 @@
             <Grid Grid.Column="1">
 
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="72"/>
+                    <RowDefinition Height="64"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
 
                 <!-- ===================================================== -->
-                <!-- HEADER                                                -->
+                <!-- HEADER CON BREADCRUMB Y ESTADO (proto 4.html)         -->
                 <!-- ===================================================== -->
 
                 <Border Grid.Row="0"
-                        Background="{DynamicResource BackgroundBrush}"
+                        Background="{DynamicResource HeaderGradientBrush}"
                         BorderBrush="{DynamicResource BorderSubtleBrush}"
                         BorderThickness="0,0,0,1">
 
@@ -347,16 +245,20 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
 
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="WPC-SutilBox"
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="WPC SutilBox"
                                        FontSize="13"
-                                       Foreground="{DynamicResource TextMutedBrush}"/>
-
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       VerticalAlignment="Center"/>
+                            <TextBlock Text=" / "
+                                       FontSize="13"
+                                       Foreground="{DynamicResource TextMutedBrush}"
+                                       VerticalAlignment="Center"/>
                             <TextBlock Text="{Binding CurrentSectionTitle}"
-                                       Margin="0,2,0,0"
-                                       FontSize="21"
+                                       FontSize="14"
                                        FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                       Foreground="White"
+                                       VerticalAlignment="Center"/>
                         </StackPanel>
 
 
@@ -365,9 +267,11 @@
                                     VerticalAlignment="Center">
 
                             <!-- INDICADOR DE ESTADO -->
-                            <Border Padding="10,6"
+                            <Border Padding="12,6"
                                     Margin="0,0,10,0"
                                     CornerRadius="8"
+                                    BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                    BorderThickness="1"
                                     Background="{DynamicResource SurfaceElevatedBrush}">
 
                                 <StackPanel Orientation="Horizontal">
@@ -377,24 +281,30 @@
                                              Fill="{DynamicResource SuccessBrush}"
                                              VerticalAlignment="Center"/>
 
-                                    <TextBlock Text="Sistema listo"
+                                    <TextBlock Text="{Binding LastUpdatedLabel}"
                                                FontSize="11"
-                                               Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                               Foreground="{DynamicResource TextMutedBrush}"/>
                                 </StackPanel>
 
                             </Border>
 
-                            <!-- BOTÓN DE AJUSTES -->
-                            <Button Width="38"
-                                    Height="38"
-                                    Content="⚙"
-                                    ToolTip="Configuración"
-                                    Command="{Binding NavigateCommand}"
-                                    CommandParameter="Configuracion"
-                                    Background="{DynamicResource SurfaceElevatedBrush}"
-                                    Foreground="{DynamicResource TextSecondaryBrush}"
-                                    BorderThickness="0"
-                                    Cursor="Hand"/>
+                            <!-- BOTÓN ACTUALIZAR -->
+                            <Button Content="↻  Actualizar"
+                                    Padding="12,6"
+                                    FontSize="12"
+                                    FontWeight="SemiBold"
+                                    Command="{Binding DashboardViewModel.RefreshCommand}"
+                                    Background="{DynamicResource SurfaceHoverBrush}"
+                                    Foreground="White"
+                                    BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                    BorderThickness="1"
+                                    Cursor="Hand">
+                                <Button.Resources>
+                                    <Style TargetType="Border">
+                                        <Setter Property="CornerRadius" Value="8"/>
+                                    </Style>
+                                </Button.Resources>
+                            </Button>
 
                         </StackPanel>
 
@@ -410,6 +320,7 @@
                 <ProgressBar Grid.Row="1"
                              Height="2"
                              IsIndeterminate="True"
+                             Foreground="#43D6E6"
                              Background="Transparent"
                              BorderThickness="0"
                              Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibilityConverter}}"
