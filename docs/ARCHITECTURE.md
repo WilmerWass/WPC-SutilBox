@@ -9,7 +9,9 @@
 - La solución usa MVVM y DI, pero aún no tiene ensamblados separados por dominio/aplicación/infraestructura; por eso se describe como arquitectura por capas en un único ensamblado, no como Clean Architecture estricta.
 - Zona Gamer detecta instalaciones locales verificables de Steam y Epic mediante manifiestos y existencia de carpeta. No hay monitor de FPS, GPU/VRAM o temperatura, ni integración con otros lanzadores en este cambio.
 - El CLI Windows implementa diagnósticos básicos disponibles; no representa compatibilidad completa con un motor Windows de diagnóstico.
-- El servidor MCP requiere `confirm=true` para cerrar procesos, bloquea procesos esenciales y redacta valores de variables sensibles por heurística de nombre/patrón.
+- `SutilBox.McpServer` es un ejecutable MCP independiente y opcional; la aplicación WPF no lo referencia ni depende de que esté instalado.
+- `kill_process` requiere `confirm=true` y bloquea algunos procesos/PID esenciales, pero esa confirmación booleana no vincula la autorización a una identidad de proceso revisada. Un PID puede cambiar de propietario antes de terminarse y la lista de bloqueos no constituye una protección completa por identidad.
+- `get_environment_variables` redacta valores mediante heurísticas de nombres y patrones. Esa redacción no garantiza detectar todos los secretos; sus resultados deben tratarse como información potencialmente sensible.
 - La lista de vistas desconectadas y el detalle de estado por fase están en [la auditoría inicial](AUDITORIA_INICIAL_2026-11-24.md) y en los informes FASE2–FASE7.
 
 ## 1. Stack Tecnológico Base

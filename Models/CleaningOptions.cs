@@ -2,7 +2,7 @@
 {
     public class CleaningOptions
     {
-        public bool CleanSystemTemp { get; set; } = true;
+        public bool CleanUserTemp { get; set; } = true;
     }
 }
 

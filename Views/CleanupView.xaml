@@ -14,7 +14,7 @@
 
         <StackPanel Grid.Row="0" Margin="20,20,20,14">
             <TextBlock Text="🧹 Liberar espacio" Style="{StaticResource HeaderTextStyle}"/>
-            <TextBlock Text="Revisa archivos temporales en ubicaciones seguras; cada limpieza requiere confirmación."
+            <TextBlock Text="Solo se analizan temporales de tu perfil (.tmp, .temp y .cache); la limpieza requiere selección y confirmación."
                        Style="{StaticResource SubHeaderTextStyle}" Margin="0,6,0,0" TextWrapping="Wrap"/>
         </StackPanel>
 
@@ -67,19 +67,26 @@
         </Border>
 
         <Grid Grid.Row="2" Margin="20,0,20,20">
-            <DataGrid x:Name="CleanupCandidatesGrid" ItemsSource="{Binding CleanupCandidates}" AutoGenerateColumns="False"
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <DataGrid Grid.Row="0" x:Name="CleanupCandidatesGrid" ItemsSource="{Binding CleanupCandidates}" AutoGenerateColumns="False"
                       IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
                       SelectionMode="Extended" SelectionUnit="FullRow"
                       Visibility="{Binding HasCleanupCandidates, Converter={StaticResource BooleanToVisibilityConverter}}">
                 <DataGrid.Columns>
+                    <DataGridTextColumn Header="Categoría" Binding="{Binding Category}" Width="150"/>
                     <DataGridTextColumn Header="Ruta revisada" Binding="{Binding Path}" Width="*"/>
                     <DataGridTextColumn Header="Tamaño estimado"
                                         Binding="{Binding SizeBytes, Converter={StaticResource BytesToHumanReadableConverter}}"
-                                        Width="180"/>
+                                        Width="130"/>
+                    <DataGridTextColumn Header="Modificado" Binding="{Binding LastWriteTimeUtc, StringFormat={}{0:yyyy-MM-dd HH:mm:ss}}" Width="155"/>
+                    <DataGridTextColumn Header="Resultado" Binding="{Binding ResultMessage}" Width="2*"/>
                 </DataGrid.Columns>
             </DataGrid>
 
-            <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="12" Padding="24">
+            <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}" CornerRadius="12" Padding="24">
                 <Border.Style>
                     <Style TargetType="Border" BasedOn="{StaticResource AnimatedCardStyle}">
                         <Setter Property="Visibility" Value="Visible"/>
@@ -99,6 +106,24 @@
                                TextAlignment="Center" Margin="0,8,0,0"/>
                 </StackPanel>
             </Border>
+
+            <Expander Grid.Row="1" Header="Incidencias del análisis" Margin="0,8,0,0"
+                      MaxHeight="140" Visibility="{Binding HasPreviewIssues, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding PreviewIssues}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="4,2">
+                                    <TextBlock Text="{Binding Path}" Foreground="{DynamicResource TextSecondaryBrush}"
+                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}"/>
+                                    <TextBlock Text="{Binding Message}" Foreground="{DynamicResource WarningBrush}"
+                                               TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Expander>
         </Grid>
     </Grid>
 </UserControl>

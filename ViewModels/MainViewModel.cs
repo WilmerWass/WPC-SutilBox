@@ -61,6 +61,7 @@ namespace Wpc_SutilBox.ViewModels
         private string _systemStatus = string.Empty;
         private string _applicationTitle = string.Empty;
         private AppSection _currentSection = AppSection.Dashboard;
+        private int _diskHealthTabIndex;
         private double _cpuUsage;
         private double _ramUsage;
         private double? _cpuTempC;
@@ -316,6 +317,12 @@ namespace Wpc_SutilBox.ViewModels
             }
         }
 
+        public int DiskHealthTabIndex
+        {
+            get => _diskHealthTabIndex;
+            set => SetProperty(ref _diskHealthTabIndex, value);
+        }
+
         public string CurrentSectionTitle => CurrentSection switch
         {
             AppSection.Dashboard => "Inicio",
@@ -401,7 +408,6 @@ namespace Wpc_SutilBox.ViewModels
         public ICommand OpenCleanmgrCommand { get; }
         public ICommand CleanTempFilesCommand { get; }
         public ICommand PreviewCleanupCommand { get; }
-        public ICommand OpenSpaceMapCommand { get; }
         public ICommand OpenLogFolderCommand { get; }
         public ICommand NavigateCommand { get; }
         public ICommand RunToolCommand { get; }
@@ -435,7 +441,6 @@ namespace Wpc_SutilBox.ViewModels
 
         // Comandos de mantenimiento y optimización
         public ICommand FlushDnsCommand { get; }
-        public ICommand CleanPrefetchCommand { get; }
         public ICommand RebuildSearchIndexCommand { get; }
         public ICommand ResetNetworkCommand { get; }
         public ICommand AnalyzeDiskCommand { get; }
@@ -475,7 +480,6 @@ namespace Wpc_SutilBox.ViewModels
         public RestorePointViewModel? RestorePointViewModel { get; }
         public PrivacyViewModel? PrivacyViewModel { get; }
         public HistoryViewModel? HistoryViewModel { get; }
-        public SpaceMapViewModel? SpaceMapViewModel { get; }
         public NetworkTestViewModel? NetworkTestViewModel { get; }
         public SmartScannerViewModel? SmartScannerViewModel { get; }
         public Windows11CompatibilityViewModel? Windows11CompatibilityViewModel { get; }
@@ -518,7 +522,6 @@ namespace Wpc_SutilBox.ViewModels
             RestorePointViewModel? restorePointViewModel = null,
             PrivacyViewModel? privacyViewModel = null,
             HistoryViewModel? historyViewModel = null,
-            SpaceMapViewModel? spaceMapViewModel = null,
             NetworkTestViewModel? networkTestViewModel = null,
             IServiceOptimizerService? serviceOptimizerService = null,
             Windows11CompatibilityViewModel? windows11CompatibilityViewModel = null,
@@ -539,15 +542,12 @@ namespace Wpc_SutilBox.ViewModels
             RestorePointViewModel = restorePointViewModel;
             PrivacyViewModel = privacyViewModel;
             HistoryViewModel = historyViewModel;
-            SpaceMapViewModel = spaceMapViewModel;
             NetworkTestViewModel = networkTestViewModel;
             Windows11CompatibilityViewModel = windows11CompatibilityViewModel;
             DuplicateFilesViewModel = duplicateFilesViewModel;
             PeripheralDiagnosticsViewModel = peripheralDiagnosticsViewModel;
             UsbStorageViewModel = usbStorageViewModel;
             BenchmarkViewModel = benchmarkViewModel;
-            if (SpaceMapViewModel != null)
-                SpaceMapViewModel.BackCommand = new RelayCommand(_ => StartNavigation(AppSection.Almacenamiento.ToString()));
             _temperatureMonitorService = temperatureMonitorService;
             _diskHealthService = diskHealthService;
             _dialogService = dialogService;
@@ -579,12 +579,6 @@ namespace Wpc_SutilBox.ViewModels
             OpenCleanmgrCommand = new RelayCommand(ExecuteOpenCleanmgr);
             CleanTempFilesCommand = new RelayCommand(_ => StartNavigation(AppSection.Limpieza.ToString()));
             PreviewCleanupCommand = new RelayCommand(_ => StartNavigation(AppSection.Limpieza.ToString()));
-            OpenSpaceMapCommand = new RelayCommand(_ =>
-            {
-                if (StorageViewModel != null && SpaceMapViewModel != null && !string.IsNullOrWhiteSpace(StorageViewModel.SelectedPath))
-                    SpaceMapViewModel.SelectedFolder = StorageViewModel.SelectedPath;
-                StartNavigation(AppSection.MapaEspacio.ToString());
-            });
             OpenLogFolderCommand = new RelayCommand(ExecuteOpenLogFolder);
             RunToolCommand = new RelayCommand(ExecuteRunTool);
             RunSfcCommand = new AsyncRelayCommand(ExecuteRunSfcAsync);
@@ -615,7 +609,6 @@ namespace Wpc_SutilBox.ViewModels
 
             // Comandos de mantenimiento y optimización
             FlushDnsCommand = new RelayCommand(ExecuteFlushDns);
-            CleanPrefetchCommand = new RelayCommand(ExecuteCleanPrefetch);
             RebuildSearchIndexCommand = new RelayCommand(ExecuteRebuildSearchIndex);
             ResetNetworkCommand = new RelayCommand(ExecuteResetNetwork);
             AnalyzeDiskCommand = new RelayCommand(ExecuteAnalyzeDisk);
@@ -762,6 +755,7 @@ namespace Wpc_SutilBox.ViewModels
                 return;
             }
 
+            var requestedSection = targetSection;
             targetSection = AppSectionRoutes.Canonicalize(targetSection);
 
             try
@@ -772,6 +766,7 @@ namespace Wpc_SutilBox.ViewModels
                 if (sequence != Volatile.Read(ref _navigationSequence))
                     return;
 
+                DiskHealthTabIndex = AppSectionRoutes.GetStorageTabIndex(requestedSection);
                 CurrentSection = targetSection;
                 WriteLog($"Navegando a la sección: {targetSection}");
                 await OnNavigatedToAsync(targetSection);
@@ -791,6 +786,8 @@ namespace Wpc_SutilBox.ViewModels
             {
                 case AppSection.SaludDiscos when StorageViewModel != null:
                     await StorageViewModel.RefreshDiskHealthAsync();
+                    if (UsbStorageViewModel != null)
+                        await UsbStorageViewModel.OnNavigatedToAsync();
                     break;
                 case AppSection.Dashboard when DashboardViewModel != null:
                     await DashboardViewModel.OnNavigatedToAsync();
@@ -827,9 +824,6 @@ namespace Wpc_SutilBox.ViewModels
                     break;
                 case AppSection.Periféricos when PeripheralDiagnosticsViewModel != null:
                     await PeripheralDiagnosticsViewModel.OnNavigatedToAsync();
-                    break;
-                case AppSection.VerificarUSB when UsbStorageViewModel != null:
-                    await UsbStorageViewModel.OnNavigatedToAsync();
                     break;
                 case AppSection.CentralDeshacer when HistoryViewModel != null:
                     await HistoryViewModel.OnNavigatedToAsync();
@@ -1512,28 +1506,6 @@ namespace Wpc_SutilBox.ViewModels
             }
         }
 
-        private void ExecuteCleanPrefetch()
-        {
-            try
-            {
-                string prefetchPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Prefetch");
-                if (Directory.Exists(prefetchPath))
-                {
-                    int count = 0;
-                    foreach (var file in new DirectoryInfo(prefetchPath).EnumerateFiles("*.pf"))
-                    {
-                        try { file.Delete(); count++; } catch { }
-                    }
-                    GeneralStatusMessage = $"{count} archivos Prefetch eliminados.";
-                    WriteLog($"Prefetch limpiado: {count} archivos eliminados.");
-                }
-            }
-            catch (Exception ex)
-            {
-                GeneralStatusMessage = $"Error al limpiar Prefetch: {ex.Message}";
-                WriteLog("Error al limpiar Prefetch", ex);
-            }
-        }
 
         private void ExecuteRebuildSearchIndex()
         {
@@ -1604,7 +1576,7 @@ namespace Wpc_SutilBox.ViewModels
 
         private void ExecuteAnalyze(object? parameter)
         {
-            CurrentSection = AppSection.MapaEspacio;
+            StartNavigation(AppSection.MapaEspacio.ToString());
             WriteLog("Navegando al mapa de espacio del disco.");
         }
 

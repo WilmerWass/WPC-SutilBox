@@ -50,6 +50,7 @@ public class WpfUiAndBindingTests
         Exception? threadException = null;
         List<string> bindingErrors = new();
         List<string> renderedSections = new();
+        int expectedSectionCount = 0;
 
         var thread = new Thread(() =>
         {
@@ -99,7 +100,6 @@ public class WpfUiAndBindingTests
                 {
                     AppSection.Dashboard,
                     AppSection.RevisarPC,
-                    AppSection.Limpieza,
                     AppSection.Desinstalador,
                     AppSection.Rendimiento,
                     AppSection.Privacidad,
@@ -109,9 +109,6 @@ public class WpfUiAndBindingTests
                     AppSection.Configuracion,
                     AppSection.Escaneo,
                     AppSection.TestRed,
-                    AppSection.Almacenamiento,
-                    AppSection.MapaEspacio,
-                    AppSection.ArchivosDuplicados,
                     AppSection.ProgramasActualizar,
                     AppSection.InicioWindows,
                     AppSection.Optimizaciones,
@@ -123,13 +120,13 @@ public class WpfUiAndBindingTests
                     AppSection.Batería,
                     AppSection.Benchmark,
                     AppSection.SaludDiscos,
-                    AppSection.VerificarUSB,
                     AppSection.Periféricos,
                     AppSection.RepararWindows,
                     AppSection.CompatibilidadWin11,
                     AppSection.EditorPerfiles,
                     AppSection.AcercaDe
                 };
+                expectedSectionCount = sectionsToTest.Length;
 
                 foreach (var section in sectionsToTest)
                 {
@@ -161,7 +158,7 @@ public class WpfUiAndBindingTests
                 AssertTabHeaders<PcCenterView>(content, mainVm, AppSection.RevisarPC,
                     "Resumen del equipo", "Batería", "Drivers", "Información del sistema", "Temperatura");
                 AssertTabHeaders<DiskHealthView>(content, mainVm, AppSection.SaludDiscos,
-                    "Salud y SMART", "Analizar almacenamiento", "Mapa de espacio", "Limpieza segura", "Archivos duplicados");
+                    "Salud y SMART", "Unidades USB", "Explorador", "Mapa de espacio", "Limpieza segura", "Archivos duplicados");
                 AssertTabHeaders<ConnectionsCenterView>(content, mainVm, AppSection.Periféricos, "Periféricos", "USB", "Red");
                 AssertTabHeaders<PerformanceCenterView>(content, mainVm, AppSection.Rendimiento,
                     "Rendimiento", "Benchmark", "Editor de perfiles", "Zona Gamer", "Gestión de procesos", "Servicios de Windows");
@@ -272,7 +269,7 @@ public class WpfUiAndBindingTests
         thread.Join();
 
         Assert.Null(threadException);
-        Assert.True(renderedSections.Count >= 32, $"Expected >= 32 rendered sections, got {renderedSections.Count}");
+        Assert.Equal(expectedSectionCount, renderedSections.Count);
         Assert.True(bindingErrors.Count == 0,
             "WPF DataBinding errors detected:\n" + string.Join("\n", bindingErrors));
     }

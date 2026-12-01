@@ -19,13 +19,93 @@ public class NavigationAndSecurityTests
     [InlineData(AppSection.Red, AppSection.TestRed)]
     [InlineData(AppSection.Hardware, AppSection.RevisarPC)]
     [InlineData(AppSection.Escala, AppSection.Configuracion)]
+    [InlineData(AppSection.VerificarUSB, AppSection.SaludDiscos)]
+    [InlineData(AppSection.ArchivosDuplicados, AppSection.SaludDiscos)]
+    [InlineData(AppSection.Limpieza, AppSection.SaludDiscos)]
+    [InlineData(AppSection.MapaEspacio, AppSection.SaludDiscos)]
+    [InlineData(AppSection.Almacenamiento, AppSection.SaludDiscos)]
     [InlineData(AppSection.Dashboard, AppSection.Dashboard)]
     [InlineData(AppSection.ZonaGamer, AppSection.ZonaGamer)]
-    [InlineData(AppSection.Limpieza, AppSection.Limpieza)]
+    [InlineData(AppSection.SaludDiscos, AppSection.SaludDiscos)]
     public void AppSectionRoutes_Canonicalize_ResolvesCorrectly(AppSection input, AppSection expected)
     {
         var result = AppSectionRoutes.Canonicalize(input);
         Assert.Equal(expected, result);
+    }
+
+    [Theory]
+    [InlineData(AppSection.SaludDiscos, 0)]
+    [InlineData(AppSection.VerificarUSB, 1)]
+    [InlineData(AppSection.Almacenamiento, 2)]
+    [InlineData(AppSection.MapaEspacio, 3)]
+    [InlineData(AppSection.Limpieza, 4)]
+    [InlineData(AppSection.ArchivosDuplicados, 5)]
+    public void AppSectionRoutes_MapsStorageAliasesToInternalTabs(AppSection section, int expectedTabIndex)
+    {
+        Assert.Equal(expectedTabIndex, AppSectionRoutes.GetStorageTabIndex(section));
+    }
+
+    [Theory]
+    [InlineData("SaludDiscos", 0)]
+    [InlineData("VerificarUSB", 1)]
+    [InlineData("Almacenamiento", 2)]
+    [InlineData("MapaEspacio", 3)]
+    [InlineData("Limpieza", 4)]
+    [InlineData("ArchivosDuplicados", 5)]
+    public async Task MainViewModel_NavigatesStorageAliasesToInternalTabs(string route, int expectedTabIndex)
+    {
+        var viewModel = new MainViewModel();
+        var navigated = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        viewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(viewModel.CurrentSection)
+                && viewModel.CurrentSection == AppSection.SaludDiscos)
+            {
+                navigated.TrySetResult(true);
+            }
+        };
+
+        viewModel.NavigateCommand.Execute(route);
+
+        await navigated.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(AppSection.SaludDiscos, viewModel.CurrentSection);
+        Assert.Equal(expectedTabIndex, viewModel.DiskHealthTabIndex);
+    }
+
+    [Fact]
+    public async Task SwitchingStorageTabs_ReusesExistingSnapshotWithoutRescanning()
+    {
+        var scanner = new TestStorageScanService();
+        var storageViewModel = new StorageViewModel(scanner, new TestDiskHealthService(), new TestLogService())
+        {
+            SelectedPath = Path.GetTempPath()
+        };
+        storageViewModel.ScanCommand.Execute(null);
+        var snapshot = storageViewModel.Snapshot;
+        Assert.NotNull(snapshot);
+        Assert.Equal(1, scanner.ScanCount);
+        storageViewModel.SelectedPath = Path.Combine(Path.GetTempPath(), "different-storage-root");
+        Assert.True(storageViewModel.IsSnapshotStale);
+
+        var mainViewModel = new MainViewModel(storageViewModel: storageViewModel);
+        var tabSelected = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var sectionSelected = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        mainViewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(mainViewModel.DiskHealthTabIndex)
+                && mainViewModel.DiskHealthTabIndex == 4)
+                tabSelected.TrySetResult(true);
+            if (args.PropertyName == nameof(mainViewModel.CurrentSection)
+                && mainViewModel.CurrentSection == AppSection.SaludDiscos)
+                sectionSelected.TrySetResult(true);
+        };
+
+        mainViewModel.NavigateCommand.Execute(nameof(AppSection.Limpieza));
+        await Task.WhenAll(tabSelected.Task, sectionSelected.Task).WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(4, mainViewModel.DiskHealthTabIndex);
+        Assert.Equal(1, scanner.ScanCount);
+        Assert.Same(snapshot, storageViewModel.Snapshot);
     }
 
     [Theory]
@@ -330,13 +410,19 @@ public class NavigationAndSecurityTests
     private class TestStorageScanService : IStorageScanService
     {
         private readonly IReadOnlyList<StorageVolumeInfo> _volumes;
+        public int ScanCount { get; private set; }
 
         public TestStorageScanService(IReadOnlyList<StorageVolumeInfo>? volumes = null) =>
             _volumes = volumes ?? Array.Empty<StorageVolumeInfo>();
 
         public IReadOnlyList<StorageVolumeInfo> GetVolumes() => _volumes;
-        public Task<StorageScanResult> ScanAsync(string rootPath, IProgress<StorageScanProgress>? progress = null, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new StorageScanResult("C:\\", Array.Empty<StorageScanItem>(), Array.Empty<StorageScanError>(), 0, 0, 0, false));
+        public Task<StorageSnapshot> ScanAsync(string rootPath, IProgress<StorageScanProgress>? progress = null, CancellationToken cancellationToken = default)
+        {
+            ScanCount++;
+            var root = new StorageSnapshotNode(rootPath, true, 0, null);
+            return Task.FromResult(new StorageSnapshot(rootPath, root, Array.Empty<StorageScanError>(), 0, 1, 0,
+                false, false, 1, StorageScanService.DefaultMaximumEntries));
+        }
     }
 
     private class TestSystemScanService : ISystemScanService

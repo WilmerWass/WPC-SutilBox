@@ -9,5 +9,5 @@ namespace Wpc_SutilBox.Core;
 public interface IStorageScanService
 {
     IReadOnlyList<StorageVolumeInfo> GetVolumes();
-    Task<StorageScanResult> ScanAsync(string rootPath, IProgress<StorageScanProgress>? progress = null, CancellationToken cancellationToken = default);
+    Task<StorageSnapshot> ScanAsync(string rootPath, IProgress<StorageScanProgress>? progress = null, CancellationToken cancellationToken = default);
 }

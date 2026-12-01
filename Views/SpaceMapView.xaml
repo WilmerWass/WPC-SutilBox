@@ -1,17 +1,10 @@
 <UserControl x:Class="Wpc_SutilBox.Views.SpaceMapView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:models="clr-namespace:Wpc_SutilBox.Models"
              xmlns:core="clr-namespace:Wpc_SutilBox.Core"
              Background="{DynamicResource BackgroundBrush}">
     
-    <UserControl.Resources>
-        <ItemsPanelTemplate x:Key="TreemapItemsPanel">
-            <core:SpaceTreemapPanel/>
-        </ItemsPanelTemplate>
-    </UserControl.Resources>
-
-    <Grid x:Name="RootLayout" Margin="20" MinWidth="0" MinHeight="0">
+    <Grid Margin="20" MinWidth="0" MinHeight="0">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -26,10 +19,12 @@
             </Grid.ColumnDefinitions>
             <StackPanel Grid.Column="0" Margin="0,0,12,0">
                 <TextBlock Text="Mapa de espacio" Style="{StaticResource HeaderTextStyle}" Margin="0,0,0,4"/>
-                <TextBlock Text="Visualiza la distribución proporcional de almacenamiento y localiza archivos grandes." 
+                <TextBlock Text="{Binding CurrentPath, StringFormat='Snapshot actual: {0}'}"
+                           Foreground="{DynamicResource TextMutedBrush}" FontSize="10" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Text="Visualiza la distribución proporcional y localiza carpetas y archivos grandes."
                            Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12"/>
             </StackPanel>
-            <Button Grid.Column="1" Content="← Volver al análisis" Command="{Binding BackCommand}"
+            <Button Grid.Column="1" Content="↑ Subir carpeta" Command="{Binding GoUpCommand}"
                     Style="{StaticResource SecondaryButtonStyle}" VerticalAlignment="Center" Padding="12,6"/>
         </Grid>
 
@@ -43,17 +38,17 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 
-                <TextBox Grid.Column="0" MinWidth="0" 
+                <TextBox Grid.Column="0" MinWidth="0" IsReadOnly="True"
                          Style="{StaticResource ModernTextBoxStyle}"
-                         Text="{Binding SelectedFolder, UpdateSourceTrigger=PropertyChanged}" 
-                         Margin="0,0,10,0" ToolTip="Ruta seleccionada para analizar"/>
+                         Text="{Binding SelectedPath, Mode=OneWay}"
+                         Margin="0,0,10,0" ToolTip="Raíz seleccionada; usa Actualizar análisis para cambiar el snapshot"/>
                 
-                <Button Grid.Column="1" Content="📁   Elegir carpeta" Command="{Binding BrowseCommand}" 
+                <Button Grid.Column="1" Content="📁   Elegir carpeta" Command="{Binding BrowseFolderCommand}"
                         Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,0" Padding="14,6"/>
                 
-                <Button Grid.Column="2" Content="⚡   Analizar" Command="{Binding AnalyzeCommand}" 
+                <Button Grid.Column="2" Content="⚡   Actualizar análisis" Command="{Binding ScanCommand}"
                         Style="{StaticResource PrimaryButtonStyle}" 
-                        IsEnabled="{Binding IsScanning, Converter={StaticResource InverseBoolConverter}}" 
+                        IsEnabled="{Binding IsIdle}"
                         Margin="0,0,8,0" Padding="18,6"/>
                 
                 <Button Grid.Column="3" Content="Cancelar" Command="{Binding CancelCommand}" 
@@ -68,13 +63,12 @@
 
         <!-- CONTENIDO PRINCIPAL: MAPA (IZQ) Y TABLA (DER) -->
         <Grid Grid.Row="2" MinWidth="0" MinHeight="0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="1.1*"/>
-                <ColumnDefinition Width="1.3*"/>
-            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
 
-            <!-- COLUMNA IZQUIERDA: TREEMAP -->
-            <Grid Grid.Column="0" Margin="0,0,10,0" MinWidth="0" MinHeight="0">
+            <Grid Grid.Row="0" Margin="0,0,0,8" MinWidth="0" MinHeight="0">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
@@ -89,81 +83,55 @@
                     <Grid>
                         <!-- Mensaje si no hay análisis -->
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
-                                    Visibility="{Binding Roots.Count, Converter={StaticResource InvertedIntToVisibilityConverter}}">
+                                    Visibility="{Binding TreemapItems.Count, Converter={StaticResource InvertedIntToVisibilityConverter}}">
                             <TextBlock Text="🗺️" FontSize="36" HorizontalAlignment="Center" Margin="0,0,0,8"/>
-                            <TextBlock Text="Selecciona una carpeta y pulsa Analizar" 
+                            <TextBlock Text="Analiza una unidad o carpeta en la pestaña Explorador"
                                        Foreground="{DynamicResource TextSecondaryBrush}" 
                                        FontWeight="SemiBold" FontSize="14" HorizontalAlignment="Center"/>
-                            <TextBlock Text="Los bloques representarán visualmente los mayores consumidores de espacio." 
+                            <TextBlock Text="El mapa reutiliza el snapshot actual y no vuelve a escanear al cambiar de pestaña."
                                        Foreground="{DynamicResource TextMutedBrush}" 
                                        FontSize="11" HorizontalAlignment="Center" Margin="0,4,0,0" TextAlignment="Center"/>
                         </StackPanel>
 
-                        <!-- Contenedor Treemap -->
-                        <ItemsControl ItemsSource="{Binding Roots}" 
-                                      Visibility="{Binding Roots.Count, Converter={StaticResource IntToVisibilityConverter}}"
+                        <ItemsControl ItemsSource="{Binding TreemapItems}"
+                                      Visibility="{Binding TreemapItems.Count, Converter={StaticResource IntToVisibilityConverter}}"
                                       ClipToBounds="True">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <core:SpaceTreemapPanel/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Grid ClipToBounds="True">
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="Auto"/>
-                                            <RowDefinition Height="*"/>
-                                        </Grid.RowDefinitions>
-
-                                        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="2,0,2,6">
-                                            <TextBlock Text="{Binding Name}" ToolTip="{Binding Path}" 
-                                                       Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="Bold" FontSize="13" 
-                                                       TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock Text=" · " Foreground="{DynamicResource TextMutedBrush}"/>
-                                            <TextBlock Text="{Binding FormattedSize}" Foreground="{DynamicResource PrimaryBrush}" 
-                                                       FontWeight="SemiBold" FontSize="12"/>
+                                    <Button Command="{Binding DataContext.EnterDirectoryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}"
+                                            IsEnabled="{Binding IsDirectory}"
+                                            Background="{Binding CategoryColor}"
+                                            BorderBrush="#44FFFFFF"
+                                            BorderThickness="1"
+                                            Padding="7,5"
+                                            Margin="2"
+                                            ToolTip="{Binding Path}">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border Background="{TemplateBinding Background}"
+                                                        BorderBrush="{TemplateBinding BorderBrush}"
+                                                        BorderThickness="{TemplateBinding BorderThickness}"
+                                                        CornerRadius="6"
+                                                        Padding="{TemplateBinding Padding}">
+                                                    <ContentPresenter VerticalAlignment="Center"/>
+                                                </Border>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" Foreground="White"
+                                                       FontWeight="SemiBold" TextTrimming="CharacterEllipsis" FontSize="11"/>
+                                            <TextBlock Text="{Binding FormattedSize}" Foreground="#DDFFFFFF"
+                                                       FontSize="10" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                                            <TextBlock Text="{Binding Type}" Foreground="#CCFFFFFF"
+                                                       FontSize="9" TextTrimming="CharacterEllipsis"/>
                                         </StackPanel>
-
-                                        <!-- Panel de bloques 2D -->
-                                        <ItemsControl Grid.Row="1" ItemsSource="{Binding Children}" 
-                                                      ItemsPanel="{StaticResource TreemapItemsPanel}"
-                                                      ClipToBounds="True">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Border Background="{Binding CategoryColor}"
-                                                            BorderBrush="#44FFFFFF"
-                                                            BorderThickness="1"
-                                                            CornerRadius="6"
-                                                            Padding="6,4"
-                                                            ClipToBounds="True"
-                                                            Cursor="Hand">
-                                                        <Border.ToolTip>
-                                                            <ToolTip Background="{DynamicResource SurfaceElevatedBrush}" 
-                                                                     BorderBrush="{DynamicResource BorderSubtleBrush}" 
-                                                                     Padding="10">
-                                                                <StackPanel>
-                                                                    <TextBlock Text="{Binding Name}" FontWeight="Bold" Foreground="White" FontSize="13"/>
-                                                                    <TextBlock Text="{Binding FormattedSize, StringFormat='Tamaño: {0}'}" 
-                                                                               Foreground="{DynamicResource PrimaryBrush}" FontWeight="SemiBold" FontSize="11" Margin="0,3"/>
-                                                                    <TextBlock Text="{Binding Category, StringFormat='Tipo: {0}'}" 
-                                                                               Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11"/>
-                                                                    <TextBlock Text="{Binding Path}" Foreground="{DynamicResource TextMutedBrush}" 
-                                                                               FontSize="9" Margin="0,4,0,0" TextWrapping="Wrap" MaxWidth="350"/>
-                                                                </StackPanel>
-                                                            </ToolTip>
-                                                        </Border.ToolTip>
-
-                                                        <Grid ClipToBounds="True">
-                                                            <Grid.RowDefinitions>
-                                                                <RowDefinition Height="*"/>
-                                                                <RowDefinition Height="Auto"/>
-                                                            </Grid.RowDefinitions>
-                                                            <TextBlock Grid.Row="0" Text="{Binding Name}" Foreground="White" 
-                                                                       FontWeight="SemiBold" TextTrimming="CharacterEllipsis" FontSize="11"/>
-                                                            <TextBlock Grid.Row="1" Text="{Binding FormattedSize}" Foreground="#DDFFFFFF" 
-                                                                       FontSize="10" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
-                                                        </Grid>
-                                                    </Border>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </Grid>
+                                    </Button>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -203,63 +171,19 @@
                 </WrapPanel>
             </Grid>
 
-            <!-- COLUMNA DERECHA: TABLA DE ARCHIVOS -->
-            <Grid Grid.Column="1" Margin="10,0,0,0" MinWidth="0" MinHeight="0">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-
-                <StackPanel Grid.Row="0" Margin="2,0,2,8">
-                    <TextBlock Text="Archivos encontrados" FontSize="15" FontWeight="SemiBold" 
-                               Foreground="{DynamicResource TextPrimaryBrush}"/>
-                    <TextBlock Text="Ordena por tamaño o fecha, abre su ubicación o selecciona para limpiar." 
-                               Foreground="{DynamicResource TextMutedBrush}" FontSize="11"/>
-                </StackPanel>
-
-                <DataGrid Grid.Row="1" MinWidth="0" ItemsSource="{Binding Files}" 
-                          AutoGenerateColumns="False" IsReadOnly="False" CanUserSortColumns="True" 
-                          SelectionMode="Extended" HeadersVisibility="Column" 
-                          EnableRowVirtualization="True" VirtualizingPanel.IsVirtualizing="True" 
-                          HorizontalScrollBarVisibility="Auto"
-                          Background="{DynamicResource SurfaceBrush}"
-                          BorderBrush="{DynamicResource BorderSubtleBrush}">
-                    <DataGrid.Columns>
-                        <DataGridCheckBoxColumn Header="✓" Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="36"/>
-                        <DataGridTextColumn Header="Nombre" Binding="{Binding Name}" Width="*" MinWidth="110" IsReadOnly="True"/>
-                        <DataGridTextColumn Header="Categoría" Binding="{Binding Category}" Width="85" IsReadOnly="True"/>
-                        <DataGridTextColumn Header="Tamaño" Binding="{Binding FormattedSize}" Width="80" IsReadOnly="True"/>
-                        <DataGridTextColumn Header="Modificado" Binding="{Binding LastModified, StringFormat={}{0:yyyy-MM-dd}}" Width="95" IsReadOnly="True"/>
-                        <DataGridTemplateColumn Header="Acción" Width="65">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <Button Content="Abrir" 
-                                            Command="{Binding DataContext.OpenLocationCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" 
-                                            CommandParameter="{Binding}" 
-                                            Style="{StaticResource SecondaryButtonStyle}" Padding="6,2" FontSize="11"/>
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
-                    </DataGrid.Columns>
-                </DataGrid>
-
-                <!-- BARRA DE ACCIONES INFERIOR -->
-                <Grid Grid.Row="2" Margin="0,10,0,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="{Binding Status}" 
-                               Foreground="{DynamicResource TextSecondaryBrush}" 
-                               VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" FontSize="11"/>
-                    <Button Grid.Column="1" Content="Borrar seleccionados" 
-                            Command="{Binding DeleteSelectedCommand}" 
-                            Style="{StaticResource SecondaryButtonStyle}" 
-                            Background="#451A1A" Foreground="#FF9999" BorderBrush="#663333"
-                            Padding="12,6"/>
-                </Grid>
-            </Grid>
+            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="2,4,2,0">
+                <TextBlock Text="{Binding StatusMessage}" Foreground="{DynamicResource TextSecondaryBrush}"
+                           VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
+                <TextBlock Text="La raíz seleccionada difiere del snapshot mostrado; actualiza el análisis."
+                           Foreground="{DynamicResource WarningBrush}"
+                           Visibility="{Binding IsSnapshotStale, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                <TextBlock Text="{Binding HiddenTreemapItemCount, StringFormat='Solo se muestran los 20 elementos principales; se omiten {0:N0} del dibujo.'}"
+                           Foreground="{DynamicResource TextMutedBrush}"
+                           Visibility="{Binding HiddenTreemapItemCount, Converter={StaticResource IntToVisibilityConverter}}"/>
+                <TextBlock Text="Resultado parcial o limitado"
+                           Foreground="{DynamicResource WarningBrush}"
+                           Visibility="{Binding IsPartial, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+            </StackPanel>
         </Grid>
     </Grid>
 </UserControl>

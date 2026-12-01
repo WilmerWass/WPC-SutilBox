@@ -1,5 +1,18 @@
-﻿namespace Wpc_SutilBox.Models
+﻿using System;
+using System.Collections.Generic;
+
+namespace Wpc_SutilBox.Models
 {
+    public enum CleanupFileOutcome
+    {
+        Deleted,
+        Skipped,
+        Failed,
+        Cancelled
+    }
+
+    public sealed record CleanupFileResult(string Path, long SizeBytes, CleanupFileOutcome Outcome, string Message);
+
     public class CleanResult
     {
         public int FilesDeleted { get; set; }
@@ -9,11 +22,15 @@
         public int FoldersFailed { get; set; }
         public long BytesFreed { get; set; }
         public string? Notes { get; set; }
+        public bool IsCancelled { get; set; }
+        public List<CleanupFileResult> FileResults { get; } = new();
 
         public override string ToString()
         {
             string freed = BytesFreed > 0 ? FormatBytes(BytesFreed) : "0 B";
-            return $"Eliminados: {FilesDeleted} archivos, {FoldersDeleted} carpetas. Omitidos: {FilesSkipped} archivos. Fallidos: {FilesFailed} archivos, {FoldersFailed} carpetas. Tamaño estimado eliminado: {freed}.";
+            var status = IsCancelled ? " Limpieza cancelada." : string.Empty;
+            var notes = string.IsNullOrWhiteSpace(Notes) ? string.Empty : $" {Notes}";
+            return $"Eliminados: {FilesDeleted} archivos. Omitidos: {FilesSkipped}. Fallidos: {FilesFailed}. Tamaño liberado: {freed}.{status}{notes}";
         }
 
         private static string FormatBytes(long bytes)

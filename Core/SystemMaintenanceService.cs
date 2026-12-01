@@ -7,7 +7,6 @@ using System.Security.Principal;
 using System.Threading.Tasks;
 using System.Threading;
 using System.Runtime.InteropServices; // Interopservices
-using System.IO.Enumeration;
 using Wpc_SutilBox.Models;
 
 namespace Wpc_SutilBox.Core
@@ -17,78 +16,120 @@ namespace Wpc_SutilBox.Core
         [DllImport("psapi.dll")]
         private static extern int EmptyWorkingSet(IntPtr hwProc);
 
-        private static readonly string[] TempDirectories = new[]
-        {
-            Environment.GetFolderPath(Environment.SpecialFolder.InternetCache), // caché de IE obsoleto
-            Path.GetTempPath(),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Temp"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp")
-        };
+        private const int MaximumCleanupEntries = 20_000;
+        private const int MaximumReportedIssues = 1_000;
+        private const string UserTemporaryCategory = "Temporales del usuario";
+        private static readonly string[] TempFileExtensions = [".tmp", ".temp", ".cache"];
+        private readonly string _userTempRoot;
 
-        private static readonly string[] TempFilePatterns = new[] { "*.tmp", "*.temp", "*.log", "*.bak", "*.old", "*.gid", "*.chk" };
+        public SystemMaintenanceService() : this(GetDefaultUserTempRoot()) { }
 
-        public async Task<CleanResult> CleanTemporaryFilesAsync(CleaningOptions options)
+        public SystemMaintenanceService(string userTempRoot)
         {
-            ArgumentNullException.ThrowIfNull(options);
-            return await Task.Run(() => CleanTemporaryFiles(options));
+            if (string.IsNullOrWhiteSpace(userTempRoot))
+                throw new ArgumentException("La raíz temporal del usuario no puede estar vacía.", nameof(userTempRoot));
+            _userTempRoot = Path.GetFullPath(userTempRoot);
         }
 
-        public CleanResult CleanTemporaryFiles(CleaningOptions options)
-        {
-            ArgumentNullException.ThrowIfNull(options);
-            var candidates = PreviewTemporaryFiles(options);
-            return CleanTemporaryFiles(candidates);
-        }
-
-        public async Task<IReadOnlyList<CleanupCandidate>> PreviewTemporaryFilesAsync(
+        public async Task<CleanupPreviewResult> PreviewTemporaryFilesAsync(
             CleaningOptions options,
             CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(options);
-            return await Task.Run(() => PreviewTemporaryFiles(options, cancellationToken), cancellationToken);
+            return await Task.Run(() => PreviewTemporaryFiles(options, cancellationToken));
         }
 
-        public IReadOnlyList<CleanupCandidate> PreviewTemporaryFiles(
+        public CleanupPreviewResult PreviewTemporaryFiles(
             CleaningOptions options,
             CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(options);
             var candidates = new List<CleanupCandidate>();
-            var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var issues = new List<CleanupIssue>();
+            var pending = new Stack<string>();
+            int entriesScanned = 0;
+            bool isCancelled = false;
+            bool isTruncated = false;
 
-            foreach (var directory in GetCandidateDirectories(options))
+            if (!options.CleanUserTemp)
+                return new CleanupPreviewResult(candidates, issues, entriesScanned, isCancelled, isTruncated);
+
+            if (!Directory.Exists(_userTempRoot))
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (!IsSafeCandidateDirectory(directory) || !Directory.Exists(directory) || !visited.Add(directory))
-                    continue;
+                AddIssue(issues, _userTempRoot, "La carpeta temporal autorizada no existe o no es accesible.");
+                return new CleanupPreviewResult(candidates, issues, entriesScanned, isCancelled, isTruncated);
+            }
+
+            if (!IsSafeDirectoryChain(_userTempRoot))
+            {
+                AddIssue(issues, _userTempRoot, "La carpeta temporal autorizada o uno de sus padres es un punto de reanálisis.");
+                return new CleanupPreviewResult(candidates, issues, entriesScanned, isCancelled, isTruncated);
+            }
+
+            pending.Push(_userTempRoot);
+            while (pending.Count > 0 && !isCancelled && !isTruncated)
+            {
+                var current = pending.Pop();
                 try
                 {
-                    if (IsReparsePoint(new DirectoryInfo(directory)))
-                        continue;
-                }
-                catch (IOException) { continue; }
-                catch (UnauthorizedAccessException) { continue; }
-
-                foreach (var file in SafeEnumerateTemporaryFiles(directory))
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    try
+                    foreach (var entry in Directory.EnumerateFileSystemEntries(current))
                     {
-                        var info = new FileInfo(file);
-                        if (!TempFilePatterns.Any(pattern => FileSystemName.MatchesSimpleExpression(pattern, info.Name, ignoreCase: true)))
-                            continue;
-                        if (info.Exists && !IsReparsePoint(info))
-                            candidates.Add(new CleanupCandidate(info.FullName, info.Length));
+                        if (cancellationToken.IsCancellationRequested)
+                        {
+                            isCancelled = true;
+                            break;
+                        }
+                        if (entriesScanned >= MaximumCleanupEntries)
+                        {
+                            isTruncated = true;
+                            AddIssue(issues, current, $"Se alcanzó el límite de {MaximumCleanupEntries:N0} entradas; el análisis es parcial.");
+                            break;
+                        }
+
+                        entriesScanned++;
+                        try
+                        {
+                            var attributes = File.GetAttributes(entry);
+                            if ((attributes & FileAttributes.ReparsePoint) != 0)
+                            {
+                                AddIssue(issues, entry, "Punto de reanálisis omitido.");
+                                continue;
+                            }
+
+                            if ((attributes & FileAttributes.Directory) != 0)
+                            {
+                                if (IsSafeDirectoryChain(entry))
+                                    pending.Push(entry);
+                                else
+                                    AddIssue(issues, entry, "Directorio fuera de la raíz permitida o con un padre no seguro.");
+                                continue;
+                            }
+
+                            if (!IsAllowedTemporaryFile(entry)) continue;
+                            var info = new FileInfo(entry);
+                            if (info.Exists && !IsReparsePoint(info))
+                                candidates.Add(new CleanupCandidate(info.FullName, info.Length, info.LastWriteTimeUtc, UserTemporaryCategory));
+                        }
+                        catch (Exception ex) when (IsExpectedFileSystemError(ex))
+                        {
+                            AddIssue(issues, entry, ex.Message);
+                        }
                     }
-                    catch (IOException) { }
-                    catch (UnauthorizedAccessException) { }
+                }
+                catch (Exception ex) when (IsExpectedFileSystemError(ex))
+                {
+                    AddIssue(issues, current, ex.Message);
                 }
             }
 
-            return candidates
+            isCancelled |= cancellationToken.IsCancellationRequested;
+            var distinctCandidates = candidates
                 .GroupBy(candidate => candidate.Path, StringComparer.OrdinalIgnoreCase)
                 .Select(group => group.First())
+                .OrderByDescending(candidate => candidate.SizeBytes)
+                .ThenBy(candidate => candidate.Path, StringComparer.OrdinalIgnoreCase)
                 .ToArray();
+            return new CleanupPreviewResult(distinctCandidates, issues, entriesScanned, isCancelled, isTruncated);
         }
 
         public async Task<CleanResult> CleanTemporaryFilesAsync(
@@ -96,7 +137,7 @@ namespace Wpc_SutilBox.Core
             CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(candidates);
-            return await Task.Run(() => CleanTemporaryFiles(candidates, cancellationToken), cancellationToken);
+            return await Task.Run(() => CleanTemporaryFiles(candidates, cancellationToken));
         }
 
         public CleanResult CleanTemporaryFiles(
@@ -105,137 +146,167 @@ namespace Wpc_SutilBox.Core
         {
             ArgumentNullException.ThrowIfNull(candidates);
             var result = new CleanResult();
+            var files = candidates.ToArray();
 
-            foreach (var candidate in candidates)
+            for (int index = 0; index < files.Length; index++)
             {
-                cancellationToken.ThrowIfCancellationRequested();
+                var candidate = files[index];
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    result.IsCancelled = true;
+                    for (int remaining = index; remaining < files.Length; remaining++)
+                    {
+                        var pending = files[remaining];
+                        AddFileResult(result, new CleanupFileResult(pending.Path, pending.SizeBytes,
+                            CleanupFileOutcome.Cancelled, "Cancelado antes de volver a validar el archivo."));
+                    }
+                    break;
+                }
+
                 if (candidate == null || !IsSafeCandidateFile(candidate.Path))
                 {
-                    result.FilesFailed++;
+                    AddFileResult(result, new CleanupFileResult(candidate?.Path ?? string.Empty, candidate?.SizeBytes ?? 0,
+                        CleanupFileOutcome.Failed, "Ruta o extensión fuera de la política permitida."));
                     continue;
                 }
 
                 try
                 {
-                    var info = new FileInfo(candidate.Path);
-                    if (!info.Exists || IsReparsePoint(info))
+                    var fullPath = Path.GetFullPath(candidate.Path);
+                    var info = new FileInfo(fullPath);
+                    if (!info.Exists)
                     {
-                        result.FilesSkipped++;
+                        AddFileResult(result, new CleanupFileResult(fullPath, candidate.SizeBytes,
+                            CleanupFileOutcome.Skipped, "El archivo ya no existe."));
                         continue;
                     }
 
-                    var directoryInfo = new DirectoryInfo(info.DirectoryName!);
-                    if (IsReparsePoint(directoryInfo))
+                    if (IsReparsePoint(info) || !IsSafeDirectoryChain(info.DirectoryName ?? string.Empty))
                     {
-                        result.FilesFailed++;
+                        AddFileResult(result, new CleanupFileResult(fullPath, candidate.SizeBytes,
+                            CleanupFileOutcome.Failed, "El archivo o uno de sus directorios es un punto de reanálisis o está fuera de la raíz permitida."));
                         continue;
                     }
 
-                    long size = info.Length;
-                    File.Delete(info.FullName);
-                    result.FilesDeleted++;
-                    result.BytesFreed += size;
+                    if (info.Length != candidate.SizeBytes || info.LastWriteTimeUtc != candidate.LastWriteTimeUtc)
+                    {
+                        AddFileResult(result, new CleanupFileResult(fullPath, candidate.SizeBytes,
+                            CleanupFileOutcome.Skipped, "El tamaño o la fecha cambió desde la vista previa; vuelve a analizar."));
+                        continue;
+                    }
+
+                    File.Delete(fullPath);
+                    if (File.Exists(fullPath))
+                    {
+                        AddFileResult(result, new CleanupFileResult(fullPath, candidate.SizeBytes,
+                            CleanupFileOutcome.Failed, "Windows no confirmó la eliminación."));
+                        continue;
+                    }
+
+                    AddFileResult(result, new CleanupFileResult(fullPath, candidate.SizeBytes,
+                        CleanupFileOutcome.Deleted, "Eliminado."));
                 }
-                catch (IOException) { result.FilesFailed++; }
-                catch (UnauthorizedAccessException) { result.FilesFailed++; }
+                catch (Exception ex) when (IsExpectedFileSystemError(ex) || ex is ArgumentException or NotSupportedException)
+                {
+                    AddFileResult(result, new CleanupFileResult(candidate.Path, candidate.SizeBytes,
+                        CleanupFileOutcome.Failed, ex.Message));
+                }
             }
 
             return result;
         }
 
-        private static IEnumerable<string> GetCandidateDirectories(CleaningOptions options)
-        {
-            if (!options.CleanSystemTemp)
-                yield break;
-
-            foreach (var directory in TempDirectories)
-                yield return directory;
-
-            var usersDir = Path.Combine(Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\", "Users");
-            if (!Directory.Exists(usersDir))
-                yield break;
-
-            foreach (var user in Directory.GetDirectories(usersDir))
-            {
-                yield return Path.Combine(user, "AppData\\Local\\Temp");
-                yield return Path.Combine(user, "AppData\\Local\\Microsoft\\Windows\\INetCache");
-            }
-        }
-
-        private static IEnumerable<string> SafeEnumerateTemporaryFiles(string root)
-        {
-            var pending = new Stack<string>();
-            pending.Push(root);
-            while (pending.Count > 0)
-            {
-                var current = pending.Pop();
-                IEnumerable<string> files;
-                try { files = Directory.EnumerateFiles(current); }
-                catch { continue; }
-
-                foreach (var file in files)
-                {
-                    if (TempFilePatterns.Any(pattern => FileSystemName.MatchesSimpleExpression(pattern, Path.GetFileName(file), ignoreCase: true)))
-                        yield return file;
-                }
-
-                IEnumerable<string> directories;
-                try { directories = Directory.EnumerateDirectories(current); }
-                catch { continue; }
-
-                foreach (var directory in directories)
-                {
-                    try
-                    {
-                        var info = new DirectoryInfo(directory);
-                        if (!IsReparsePoint(info)) pending.Push(directory);
-                    }
-                    catch (IOException) { }
-                    catch (UnauthorizedAccessException) { }
-                }
-            }
-        }
-
-        private static bool IsSafeCandidateDirectory(string directory)
+        private bool IsSafeCandidateDirectory(string directory)
         {
             if (string.IsNullOrWhiteSpace(directory)) return false;
-            string fullPath;
-            try { fullPath = Path.GetFullPath(directory).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar; }
-            catch { return false; }
-
-            var windowsDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
-            if (string.IsNullOrWhiteSpace(windowsDirectory)) return false;
-            string windows = Path.GetFullPath(windowsDirectory).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-            string users = Path.GetFullPath(Path.Combine(Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\", "Users")).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-            string currentTemp = Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-            var allowedRoots = new List<string> { currentTemp, Path.Combine(windows, "Temp") + Path.DirectorySeparatorChar };
-            if (Directory.Exists(users.TrimEnd(Path.DirectorySeparatorChar)))
+            try
             {
-                foreach (var profile in Directory.GetDirectories(users.TrimEnd(Path.DirectorySeparatorChar)))
-                {
-                    allowedRoots.Add(Path.Combine(profile, "AppData", "Local", "Temp") + Path.DirectorySeparatorChar);
-                    allowedRoots.Add(Path.Combine(profile, "AppData", "Local", "Microsoft", "Windows", "INetCache") + Path.DirectorySeparatorChar);
-                }
+                var fullPath = Path.GetFullPath(directory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                var root = Path.GetFullPath(_userTempRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                return fullPath.Equals(root, StringComparison.OrdinalIgnoreCase)
+                       || fullPath.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
             }
-            return allowedRoots.Any(root =>
-            {
-                string normalizedRoot = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-                return fullPath.StartsWith(normalizedRoot, StringComparison.OrdinalIgnoreCase);
-            });
+            catch { return false; }
         }
 
-        private static bool IsSafeCandidateFile(string filePath)
+        private bool IsSafeCandidateFile(string filePath)
         {
             if (string.IsNullOrWhiteSpace(filePath)) return false;
             try
             {
                 var fullPath = Path.GetFullPath(filePath);
                 var directory = Path.GetDirectoryName(fullPath);
-                return directory != null && IsSafeCandidateDirectory(directory) &&
-                       TempFilePatterns.Any(pattern => FileSystemName.MatchesSimpleExpression(pattern, Path.GetFileName(fullPath), ignoreCase: true));
+                var root = Path.GetFullPath(_userTempRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                           + Path.DirectorySeparatorChar;
+                return directory != null && fullPath.StartsWith(root, StringComparison.OrdinalIgnoreCase)
+                       && IsSafeCandidateDirectory(directory) && IsAllowedTemporaryFile(fullPath);
             }
             catch { return false; }
         }
+
+        private bool IsSafeDirectoryChain(string directory)
+        {
+            try
+            {
+                if (!IsSafeCandidateDirectory(directory)) return false;
+                var current = Path.GetFullPath(directory);
+
+                while (!string.IsNullOrWhiteSpace(current))
+                {
+                    if (IsReparsePoint(new DirectoryInfo(current))) return false;
+                    current = Directory.GetParent(current)?.FullName ?? string.Empty;
+                }
+
+                return true;
+            }
+            catch (Exception ex) when (IsExpectedFileSystemError(ex) || ex is ArgumentException or NotSupportedException)
+            {
+                return false;
+            }
+        }
+
+        private static bool IsAllowedTemporaryFile(string path) =>
+            TempFileExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
+
+        private static string GetDefaultUserTempRoot()
+        {
+            var localApplicationData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if (string.IsNullOrWhiteSpace(localApplicationData))
+                throw new InvalidOperationException("No se pudo determinar la carpeta LocalAppData del usuario actual.");
+            return Path.Combine(localApplicationData, "Temp");
+        }
+
+        private static void AddIssue(List<CleanupIssue> issues, string path, string message)
+        {
+            if (issues.Count < MaximumReportedIssues)
+                issues.Add(new CleanupIssue(path, message));
+        }
+
+        private static void AddFileResult(CleanResult result, CleanupFileResult fileResult)
+        {
+            result.FileResults.Add(fileResult);
+            switch (fileResult.Outcome)
+            {
+                case CleanupFileOutcome.Deleted:
+                    result.FilesDeleted++;
+                    result.BytesFreed = result.BytesFreed > long.MaxValue - fileResult.SizeBytes
+                        ? long.MaxValue
+                        : result.BytesFreed + fileResult.SizeBytes;
+                    break;
+                case CleanupFileOutcome.Skipped:
+                    result.FilesSkipped++;
+                    break;
+                case CleanupFileOutcome.Failed:
+                    result.FilesFailed++;
+                    break;
+                case CleanupFileOutcome.Cancelled:
+                    result.IsCancelled = true;
+                    break;
+            }
+        }
+
+        private static bool IsExpectedFileSystemError(Exception ex) =>
+            ex is IOException or UnauthorizedAccessException or System.Security.SecurityException;
 
         private static bool IsReparsePoint(FileSystemInfo info) =>
             (info.Attributes & FileAttributes.ReparsePoint) != 0;
@@ -293,109 +364,6 @@ namespace Wpc_SutilBox.Core
             });
         }
 
-        private CleanResult Aggregate(CleanResult r1, CleanResult r2)
-        {
-            return new CleanResult
-            {
-                FilesDeleted = r1.FilesDeleted + r2.FilesDeleted,
-                FoldersDeleted = r1.FoldersDeleted + r2.FoldersDeleted,
-                BytesFreed = r1.BytesFreed + r2.BytesFreed,
-                FilesFailed = r1.FilesFailed + r2.FilesFailed,
-                FilesSkipped = r1.FilesSkipped + r2.FilesSkipped,
-                FoldersFailed = r1.FoldersFailed + r2.FoldersFailed
-            };
-        }
-
-        private CleanResult CleanDirectory(string dir)
-        {
-            var result = new CleanResult();
-
-            try
-            {
-                foreach (var pattern in TempFilePatterns)
-                {
-                    foreach (var file in SafeEnumerateFiles(dir, pattern, SearchOption.AllDirectories))
-                    {
-                        try
-                        {
-                            var fi = new FileInfo(file);
-                            long size = fi.Exists ? fi.Length : 0;
-                            File.SetAttributes(file, FileAttributes.Normal);
-                            File.Delete(file);
-                            result.FilesDeleted++;
-                            result.BytesFreed += size;
-                        }
-                        catch
-                        {
-                            result.FilesFailed++;
-                        }
-                    }
-                }
-
-                // Eliminar directorios vacíos
-                foreach (var sub in SafeEnumerateDirectories(dir, "*", SearchOption.AllDirectories).OrderByDescending(d => d.Length))
-                {
-                    try
-                    {
-                        if (Directory.Exists(sub) && !Directory.EnumerateFileSystemEntries(sub).Any())
-                        {
-                            Directory.Delete(sub, false);
-                            result.FoldersDeleted++;
-                        }
-                    }
-                    catch
-                    {
-                        result.FoldersFailed++;
-                    }
-                }
-            }
-            catch
-            {
-                // no fatal
-            }
-
-            return result;
-        }
-
-        private static IEnumerable<string> SafeEnumerateFiles(string path, string searchPattern, SearchOption option)
-        {
-            var pending = new Stack<string>();
-            pending.Push(path);
-            while (pending.Count > 0)
-            {
-                string current = pending.Pop();
-                IEnumerable<string> files = Enumerable.Empty<string>();
-                try { files = Directory.EnumerateFiles(current, searchPattern); } catch { }
-                foreach (var f in files) yield return f;
-                if (option == SearchOption.AllDirectories)
-                {
-                    IEnumerable<string> dirs = Enumerable.Empty<string>();
-                    try { dirs = Directory.EnumerateDirectories(current); } catch { }
-                    foreach (var d in dirs) pending.Push(d);
-                }
-            }
-        }
-
-        private static IEnumerable<string> SafeEnumerateDirectories(string path, string searchPattern, SearchOption option)
-        {
-            var pending = new Stack<string>();
-            pending.Push(path);
-            while (pending.Count > 0)
-            {
-                string current = pending.Pop();
-                IEnumerable<string> dirs = Enumerable.Empty<string>();
-                try { dirs = Directory.EnumerateDirectories(current, searchPattern); } catch { }
-                foreach (var d in dirs)
-                {
-                    yield return d;
-                    if (option == SearchOption.AllDirectories)
-                    {
-                        pending.Push(d);
-                    }
-                }
-            }
-        }
-
         public async Task<ProcessLaunchResult> FlushDnsAsync()
         {
             return await Task.Run(() => LaunchElevated("cmd.exe", "/c ipconfig /flushdns"));
@@ -415,49 +383,6 @@ namespace Wpc_SutilBox.Core
             });
         }
 
-        public async Task<ProcessLaunchResult> CleanPrefetchAsync()
-        {
-            // Requiere Admin. Intentamos borrar archivos en C:\Windows\Prefetch
-            return await Task.Run(() =>
-            {
-                var result = new ProcessLaunchResult { Started = true };
-            try
-            {
-                string prefetchPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Prefetch");
-                if (Directory.Exists(prefetchPath))
-                {
-                    int deleted = 0;
-                    int failed = 0;
-                    foreach (var file in Directory.EnumerateFiles(prefetchPath))
-                    {
-                        try
-                        {
-                            File.Delete(file);
-                            deleted++;
-                        }
-                        catch
-                        {
-                            failed++;
-                        }
-                    }
-                    result.Message = $"Limpieza de Prefetch completada. {deleted} archivos borrados, {failed} omitidos (en uso o sin permisos).";
-                    result.ExitCode = 0;
-                }
-                else
-                {
-                    result.Message = "No se encontró el directorio Prefetch.";
-                    result.ExitCode = 1;
-                }
-            }
-            catch (Exception ex)
-            {
-                result.Started = false;
-                result.Message = $"Error al limpiar Prefetch: {ex.Message}";
-                result.StandardError = ex.ToString();
-            }
-            return result;
-            });
-        }
 
         public async Task<ProcessLaunchResult> RebuildSearchIndexAsync()
         {

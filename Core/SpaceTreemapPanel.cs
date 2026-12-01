@@ -40,7 +40,7 @@ public sealed class SpaceTreemapPanel : WpfPanel
         var items = new List<(UIElement Element, double Weight)>();
         foreach (UIElement child in InternalChildren)
         {
-            var entry = (child as FrameworkElement)?.DataContext as SpaceMapEntry;
+            var entry = (child as FrameworkElement)?.DataContext as StorageSnapshotNode;
             double weight = Math.Max(1.0, entry?.SizeBytes ?? 0);
             items.Add((child, weight));
         }

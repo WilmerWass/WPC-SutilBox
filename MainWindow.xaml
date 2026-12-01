@@ -361,10 +361,6 @@
                     <views:DiskHealthView DataContext="{Binding StorageViewModel}"
                         Visibility="{Binding DataContext.CurrentSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter={x:Static enums:AppSection.SaludDiscos}}"/>
 
-                    <!-- 7. Verificar USB -->
-                    <views:UsbStorageView DataContext="{Binding UsbStorageViewModel}"
-                        Visibility="{Binding DataContext.CurrentSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter={x:Static enums:AppSection.VerificarUSB}}"/>
-
                     <!-- 8. Periféricos y conexiones -->
                     <views:ConnectionsCenterView
                         Visibility="{Binding DataContext.CurrentSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter={x:Static enums:AppSection.Periféricos}}"/>
@@ -380,22 +376,6 @@
                     <!-- 11. Compatibilidad Win 11 -->
                     <views:Windows11CompatibilityView DataContext="{Binding Windows11CompatibilityViewModel}"
                         Visibility="{Binding DataContext.CurrentSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter={x:Static enums:AppSection.CompatibilidadWin11}}"/>
-
-                    <!-- 12. Archivos duplicados -->
-                    <views:DuplicateFilesView DataContext="{Binding DuplicateFilesViewModel}"
-                        Visibility="{Binding DataContext.CurrentSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter={x:Static enums:AppSection.ArchivosDuplicados}}"/>
-
-                    <!-- 13. Limpieza -->
-                    <views:CleanupView DataContext="{Binding CleanupViewModel}"
-                        Visibility="{Binding DataContext.CurrentSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter={x:Static enums:AppSection.Limpieza}}"/>
-
-                    <!-- 14. Mapa del disco -->
-                    <views:SpaceMapView DataContext="{Binding SpaceMapViewModel}"
-                        Visibility="{Binding DataContext.CurrentSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter={x:Static enums:AppSection.MapaEspacio}}"/>
-
-                    <!-- 15. Almacenamiento (escaneo) -->
-                    <views:CleaningView DataContext="{Binding StorageViewModel}"
-                        Visibility="{Binding DataContext.CurrentSection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EnumToVisibilityConverter}, ConverterParameter={x:Static enums:AppSection.Almacenamiento}}"/>
 
                     <!-- 16. Aplicaciones -->
                     <views:ApplicationsCenterView

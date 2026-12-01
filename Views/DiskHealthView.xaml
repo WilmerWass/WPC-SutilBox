@@ -89,7 +89,8 @@
         </ItemsControl>
 
         <!-- PESTAÑAS INTERNAS (proto 4.html) -->
-        <TabControl Grid.Row="2">
+        <TabControl Grid.Row="2"
+                    SelectedIndex="{Binding DataContext.DiskHealthTabIndex, RelativeSource={RelativeSource AncestorType=Window}, Mode=TwoWay}">
             <TabItem Header="Salud y SMART">
                 <Grid Margin="0,8,0,0">
                     <Grid.RowDefinitions>
@@ -129,12 +130,16 @@
                 </Grid>
             </TabItem>
 
-            <TabItem Header="Analizar almacenamiento">
+            <TabItem Header="Unidades USB">
+                <views:UsbStorageView DataContext="{Binding DataContext.UsbStorageViewModel, RelativeSource={RelativeSource AncestorType=Window}}"/>
+            </TabItem>
+
+            <TabItem Header="Explorador">
                 <views:CleaningView DataContext="{Binding DataContext.StorageViewModel, RelativeSource={RelativeSource AncestorType=Window}}"/>
             </TabItem>
 
             <TabItem Header="Mapa de espacio">
-                <views:SpaceMapView DataContext="{Binding DataContext.SpaceMapViewModel, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                <views:SpaceMapView DataContext="{Binding DataContext.StorageViewModel, RelativeSource={RelativeSource AncestorType=Window}}"/>
             </TabItem>
 
             <TabItem Header="Limpieza segura">

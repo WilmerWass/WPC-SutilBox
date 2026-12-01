@@ -25,16 +25,20 @@ namespace Wpc_SutilBox.ViewModels
             get => _isBusy;
             private set
             {
-                if (SetProperty(ref _isBusy, value)) OnPropertyChanged(nameof(CanClean));
+                if (!SetProperty(ref _isBusy, value)) return;
+                OnPropertyChanged(nameof(CanClean));
+                CommandManager.InvalidateRequerySuggested();
             }
         }
         public string StatusMessage { get => _statusMessage; private set => SetProperty(ref _statusMessage, value); }
 
         public ObservableCollection<CleanupCandidate> CleanupCandidates { get; } = new();
-        public int CleanupCandidateCount => CleanupCandidates.Count;
+        public ObservableCollection<CleanupIssue> PreviewIssues { get; } = new();
+        public bool HasPreviewIssues => PreviewIssues.Count > 0;
+        public int CleanupCandidateCount => CleanupCandidates.Count(candidate => candidate.CanDelete);
         public bool HasCleanupCandidates => CleanupCandidates.Count > 0;
-        public bool CanClean => HasCleanupCandidates && !IsBusy;
-        public long CleanupEstimatedBytes => CleanupCandidates.Sum(c => c.SizeBytes);
+        public bool CanClean => CleanupCandidates.Any(candidate => candidate.CanDelete) && !IsBusy;
+        public long CleanupEstimatedBytes => CleanupCandidates.Where(candidate => candidate.CanDelete).Sum(c => c.SizeBytes);
         public string FormattedEstimatedBytes => FormatBytes(CleanupEstimatedBytes);
 
         public ICommand PreviewCommand { get; }
@@ -50,7 +54,9 @@ namespace Wpc_SutilBox.ViewModels
             PreviewCommand = new AsyncRelayCommand(_ => PreviewCleanupAsync());
             CleanCommand = new AsyncRelayCommand(
                 ExecuteCleanAsync,
-                selectedItems => !IsBusy && selectedItems is IList selectedList && selectedList.Count > 0);
+                selectedItems => !IsBusy && selectedItems is IList selectedList
+                                 && selectedList.Cast<object>().OfType<CleanupCandidate>()
+                                     .Any(candidate => CleanupCandidates.Contains(candidate) && candidate.CanDelete));
             CancelCommand = new RelayCommand(_ => _operationCancellation?.Cancel(), _ => IsBusy);
         }
 
@@ -64,19 +70,30 @@ namespace Wpc_SutilBox.ViewModels
 
             try
             {
-                var options = new CleaningOptions { CleanSystemTemp = true };
+                var options = new CleaningOptions { CleanUserTemp = true };
 
-                var candidates = await _maintenanceService.PreviewTemporaryFilesAsync(options, cancellation.Token);
+                var preview = await _maintenanceService.PreviewTemporaryFilesAsync(options, cancellation.Token);
                 CleanupCandidates.Clear();
-                foreach (var candidate in candidates) CleanupCandidates.Add(candidate);
+                PreviewIssues.Clear();
+                foreach (var candidate in preview.Candidates) CleanupCandidates.Add(candidate);
+                foreach (var issue in preview.Issues) PreviewIssues.Add(issue);
                 OnPropertyChanged(nameof(CleanupCandidateCount));
                 OnPropertyChanged(nameof(HasCleanupCandidates));
+                OnPropertyChanged(nameof(HasPreviewIssues));
                 OnPropertyChanged(nameof(CanClean));
                 OnPropertyChanged(nameof(CleanupEstimatedBytes));
                 OnPropertyChanged(nameof(FormattedEstimatedBytes));
 
-                StatusMessage = $"{CleanupCandidateCount} archivos encontrados ({FormattedEstimatedBytes}).";
-                _logService.Info($"Preview limpieza: {CleanupCandidateCount} candidatos, {FormattedEstimatedBytes}");
+                var scanStatus = preview.IsCancelled
+                    ? "Análisis cancelado; se muestran sólo los elementos revisados hasta ese momento."
+                    : preview.IsTruncated
+                        ? "Análisis parcial: se alcanzó el límite de entradas."
+                        : "Análisis terminado.";
+                StatusMessage = $"{scanStatus} {CleanupCandidateCount} archivos candidatos ({FormattedEstimatedBytes}); "
+                                + $"{preview.EntriesScanned:N0} entradas revisadas y {preview.Issues.Count:N0} incidencias.";
+                if (preview.Issues.Count > 0)
+                    StatusMessage += Environment.NewLine + FormatIssues(preview.Issues);
+                _logService.Info($"Preview limpieza: {CleanupCandidateCount} candidatos, {FormattedEstimatedBytes}, {preview.Issues.Count} incidencias");
             }
             catch (OperationCanceledException)
             {
@@ -99,7 +116,8 @@ namespace Wpc_SutilBox.ViewModels
             if (IsBusy) return;
 
             var selectedCandidates = selectedItems is IList selectedList
-                ? selectedList.Cast<CleanupCandidate>().Where(CleanupCandidates.Contains).Distinct().ToList()
+                ? selectedList.Cast<object>().OfType<CleanupCandidate>()
+                    .Where(candidate => CleanupCandidates.Contains(candidate) && candidate.CanDelete).Distinct().ToList()
                 : new List<CleanupCandidate>();
             if (selectedCandidates.Count == 0)
             {
@@ -123,19 +141,20 @@ namespace Wpc_SutilBox.ViewModels
             try
             {
                 var result = await _maintenanceService.CleanTemporaryFilesAsync(selectedCandidates, cancellation.Token);
-                if (result.FilesFailed == 0)
+                foreach (var fileResult in result.FileResults)
                 {
-                    foreach (var candidate in selectedCandidates) CleanupCandidates.Remove(candidate);
-                    OnPropertyChanged(nameof(CleanupCandidateCount));
-                    OnPropertyChanged(nameof(HasCleanupCandidates));
-                    OnPropertyChanged(nameof(CanClean));
-                    OnPropertyChanged(nameof(CleanupEstimatedBytes));
-                    OnPropertyChanged(nameof(FormattedEstimatedBytes));
+                    var candidate = selectedCandidates.FirstOrDefault(item =>
+                        string.Equals(item.Path, fileResult.Path, StringComparison.OrdinalIgnoreCase));
+                    candidate?.SetResult(fileResult);
                 }
 
-                StatusMessage = result.FilesFailed == 0
-                    ? result.ToString()
-                    : $"{result} Los candidatos seleccionados se conservan para que puedas revisarlos de nuevo.";
+                OnPropertyChanged(nameof(CleanupCandidateCount));
+                OnPropertyChanged(nameof(CanClean));
+                OnPropertyChanged(nameof(CleanupEstimatedBytes));
+                OnPropertyChanged(nameof(FormattedEstimatedBytes));
+                StatusMessage = result.ToString();
+                if (result.FileResults.Count > 0)
+                    StatusMessage += Environment.NewLine + FormatFileResults(result.FileResults);
                 _logService.Info($"Limpieza completada: {result}");
             }
             catch (OperationCanceledException)
@@ -162,5 +181,12 @@ namespace Wpc_SutilBox.ViewModels
             while (value >= 1024 && unit < sizes.Length - 1) { value /= 1024; unit++; }
             return $"{value:0.##} {sizes[unit]}";
         }
+
+        private static string FormatIssues(IEnumerable<CleanupIssue> issues) =>
+            string.Join(Environment.NewLine, issues.Take(3).Select(issue => $"Omitido: {issue.Path} — {issue.Message}"));
+
+        private static string FormatFileResults(IEnumerable<CleanupFileResult> results) =>
+            string.Join(Environment.NewLine, results.Take(5).Select(result =>
+                $"{result.Outcome}: {result.Path} — {result.Message}"));
     }
 }

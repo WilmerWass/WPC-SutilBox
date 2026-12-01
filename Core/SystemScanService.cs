@@ -350,10 +350,11 @@ namespace Wpc_SutilBox.Core
             {
                 var options = new CleaningOptions
                 {
-                    CleanSystemTemp = true
+                    CleanUserTemp = true
                 };
-                var candidates = await _systemMaintenanceService.PreviewTemporaryFilesAsync(options, ct);
-                var totalSize = candidates.Sum(c => c.SizeBytes);
+                var preview = await _systemMaintenanceService.PreviewTemporaryFilesAsync(options, ct);
+                var candidates = preview.Candidates;
+                var totalSize = candidates.Sum(candidate => candidate.SizeBytes);
 
                 if (totalSize > 5_000_000_000) // 5 GB
                 {

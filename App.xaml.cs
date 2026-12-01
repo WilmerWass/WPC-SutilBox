@@ -95,7 +95,6 @@ namespace Wpc_SutilBox
             services.AddSingleton<IDriverService, DriverService>();
             services.AddSingleton<IDiskAnalyzerService, DiskAnalyzerService>();
             services.AddSingleton<IStorageScanService, StorageScanService>();
-            services.AddSingleton<ISpaceMapService, SpaceMapService>();
             services.AddSingleton<ISystemScanService, SystemScanService>();
             services.AddSingleton<IHistoryService, HistoryService>();
             services.AddSingleton<IPermissionService, PermissionService>();
@@ -110,7 +109,6 @@ namespace Wpc_SutilBox
             services.AddSingleton<IRestoreService, RestoreService>();
 
             services.AddTransient<StorageViewModel>();
-            services.AddTransient<SpaceMapViewModel>();
             services.AddTransient<ProfileEditorViewModel>();
             services.AddTransient<PcReviewViewModel>();   // Beta 1.2 — Revisar mi PC
             services.AddTransient<SmartScannerViewModel>(); // Escáner Inteligente

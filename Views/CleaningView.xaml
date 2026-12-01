@@ -16,8 +16,8 @@
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0" Margin="20,16,20,12">
-            <TextBlock Text="Analizar almacenamiento" Style="{StaticResource HeaderTextStyle}"/>
-            <TextBlock Text="Explora archivos y carpetas por unidad, consulta tamaños y filtra resultados."
+            <TextBlock Text="Explorador de almacenamiento" Style="{StaticResource HeaderTextStyle}"/>
+            <TextBlock Text="Explora el snapshot por unidad, navega subcarpetas y ordena por tamaño sin volver a escanear al cambiar de vista."
                        Style="{StaticResource SubHeaderTextStyle}" Margin="0,6,0,0" TextWrapping="Wrap"/>
         </StackPanel>
 
@@ -44,8 +44,13 @@
                               DisplayMemberPath="Name" Margin="0,12,0,8"/>
                     <Button Grid.Row="2" Content="Elegir carpeta" Command="{Binding BrowseFolderCommand}"
                             Style="{StaticResource SecondaryButtonStyle}" HorizontalAlignment="Stretch" Margin="0,0,0,10"/>
-                    <TextBlock Grid.Row="3" Text="{Binding SelectedPath}" Foreground="{DynamicResource TextSecondaryBrush}"
-                               TextWrapping="Wrap" Margin="0,0,0,12" ToolTip="{Binding SelectedPath}"/>
+                    <StackPanel Grid.Row="3" Margin="0,0,0,12">
+                        <TextBlock Text="{Binding SelectedPath}" Foreground="{DynamicResource TextSecondaryBrush}"
+                                   TextWrapping="Wrap" ToolTip="{Binding SelectedPath}"/>
+                        <TextBlock Text="El snapshot mostrado corresponde a otra raíz; actualiza el análisis."
+                                   Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Visibility="{Binding IsSnapshotStale, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                    </StackPanel>
 
                     <StackPanel Grid.Row="4" VerticalAlignment="Top">
                         <ProgressBar Value="0" IsIndeterminate="True" Height="3" Margin="0,0,0,8"
@@ -56,8 +61,8 @@
                                 Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Stretch" Margin="0,0,0,8"/>
                         <Button Content="Cancelar" Command="{Binding CancelCommand}"
                                 Style="{StaticResource SecondaryButtonStyle}" HorizontalAlignment="Stretch" Margin="0,0,0,8"/>
-                        <Button Content="🗺️   Mapa de espacio" Command="{Binding DataContext.OpenSpaceMapCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                Style="{StaticResource SecondaryButtonStyle}" HorizontalAlignment="Stretch" ToolTip="Visualiza el mapa jerárquico de espacio en disco"/>
+                        <Button Content="↑   Subir carpeta" Command="{Binding GoUpCommand}"
+                                Style="{StaticResource SecondaryButtonStyle}" HorizontalAlignment="Stretch" ToolTip="Volver a la carpeta superior del snapshot"/>
                     </StackPanel>
 
                     <Border Grid.Row="5" Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="12" Margin="0,16,0,0">
@@ -71,7 +76,9 @@
                                        Foreground="{DynamicResource TextMutedBrush}" Margin="0,4,0,0"/>
                             <TextBlock Text="{Binding DirectoriesScanned, StringFormat={}{0:N0} carpetas}"
                                        Foreground="{DynamicResource TextMutedBrush}"/>
-                            <TextBlock Text="Resultado parcial" Foreground="{DynamicResource WarningBrush}"
+                            <TextBlock Text="Este tamaño corresponde a los archivos enumerados; las carpetas acumulan sus descendientes."
+                                       Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                            <TextBlock Text="Resultado parcial o limitado" Foreground="{DynamicResource WarningBrush}"
                                        Visibility="{Binding IsPartial, Converter={StaticResource BooleanToVisibilityConverter}}"
                                        Margin="0,6,0,0"/>
                         </StackPanel>
@@ -90,19 +97,28 @@
                     <TextBox DockPanel.Dock="Right" Width="220" Margin="8,0,0,0" Padding="8,4"
                              Style="{StaticResource ModernTextBoxStyle}"
                              Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Filtrar por ruta"/>
-                    <TextBlock Text="Archivos y carpetas encontrados" Style="{StaticResource HeaderTextStyle}"
+                    <TextBlock Text="Contenido de la carpeta actual" Style="{StaticResource HeaderTextStyle}"
                                FontSize="16" VerticalAlignment="Center"/>
                 </DockPanel>
 
                 <DataGrid Grid.Row="1" ItemsSource="{Binding FilteredItems}" AutoGenerateColumns="False"
                           IsReadOnly="True" CanUserAddRows="False" EnableRowVirtualization="True"
-                          EnableColumnVirtualization="True" HeadersVisibility="Column">
+                          EnableColumnVirtualization="True" HeadersVisibility="Column" CanUserSortColumns="True">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Nombre" Binding="{Binding Name}" Width="2*"/>
                         <DataGridTextColumn Header="Ruta" Binding="{Binding Path}" Width="4*"/>
-                        <DataGridTextColumn Header="Tipo" Binding="{Binding Extension}" Width="*"/>
+                        <DataGridTextColumn Header="Tipo" Binding="{Binding Type}" Width="*"/>
                         <DataGridTextColumn Header="Tamaño"
                             Binding="{Binding SizeBytes, Converter={StaticResource BytesToHumanReadableConverter}}" Width="*"/>
+                        <DataGridTemplateColumn Header="Abrir carpeta" Width="105">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Button Content="Abrir" Command="{Binding DataContext.EnterDirectoryCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                            CommandParameter="{Binding}" IsEnabled="{Binding IsDirectory}"
+                                            Style="{StaticResource SecondaryButtonStyle}" Padding="6,2"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
                     </DataGrid.Columns>
                 </DataGrid>
 

@@ -46,14 +46,6 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Prefetch Cleanup -->
-                <Border Background="{StaticResource SurfaceBrush}" CornerRadius="12" Padding="20" Margin="0,0,20,20" MinWidth="260" MaxWidth="360" VerticalAlignment="Top">
-                    <StackPanel>
-                        <TextBlock Text="{DynamicResource Optimization_Prefetch_Title}" FontSize="18" FontWeight="SemiBold" Foreground="White" Margin="0,0,0,15"/>
-                        <TextBlock Text="{DynamicResource Optimization_Prefetch_Desc}" Foreground="#AAA" FontSize="13" Margin="0,0,0,15" TextWrapping="Wrap" Height="60"/>
-                        <Button Content="{DynamicResource Optimization_Prefetch_Button}" Command="{Binding CleanPrefetchCommand}" Style="{StaticResource SecondaryButtonStyle}"/>
-                    </StackPanel>
-                </Border>
 
                 <!-- Network Reset -->
                 <Border Background="{StaticResource SurfaceBrush}" CornerRadius="12" Padding="20" Margin="0,0,20,20" Width="300" VerticalAlignment="Top">
