@@ -158,7 +158,7 @@ public class WpfUiAndBindingTests
                 AssertTabHeaders<PcCenterView>(content, mainVm, AppSection.RevisarPC,
                     "Resumen del equipo", "Batería", "Drivers", "Información del sistema", "Temperatura");
                 AssertTabHeaders<DiskHealthView>(content, mainVm, AppSection.SaludDiscos,
-                    "Salud y SMART", "Unidades USB", "Explorador", "Mapa de espacio", "Limpieza segura", "Archivos duplicados");
+                    "Discos y espacio", "Unidades USB", "Explorador", "Limpieza segura", "Archivos duplicados");
                 AssertTabHeaders<ConnectionsCenterView>(content, mainVm, AppSection.Periféricos, "Periféricos", "USB", "Red");
                 AssertTabHeaders<PerformanceCenterView>(content, mainVm, AppSection.Rendimiento,
                     "Rendimiento", "Benchmark", "Editor de perfiles", "Zona Gamer", "Gestión de procesos", "Servicios de Windows");

@@ -37,9 +37,9 @@ public class NavigationAndSecurityTests
     [InlineData(AppSection.SaludDiscos, 0)]
     [InlineData(AppSection.VerificarUSB, 1)]
     [InlineData(AppSection.Almacenamiento, 2)]
-    [InlineData(AppSection.MapaEspacio, 3)]
-    [InlineData(AppSection.Limpieza, 4)]
-    [InlineData(AppSection.ArchivosDuplicados, 5)]
+    [InlineData(AppSection.MapaEspacio, 2)]
+    [InlineData(AppSection.Limpieza, 3)]
+    [InlineData(AppSection.ArchivosDuplicados, 4)]
     public void AppSectionRoutes_MapsStorageAliasesToInternalTabs(AppSection section, int expectedTabIndex)
     {
         Assert.Equal(expectedTabIndex, AppSectionRoutes.GetStorageTabIndex(section));
@@ -49,9 +49,9 @@ public class NavigationAndSecurityTests
     [InlineData("SaludDiscos", 0)]
     [InlineData("VerificarUSB", 1)]
     [InlineData("Almacenamiento", 2)]
-    [InlineData("MapaEspacio", 3)]
-    [InlineData("Limpieza", 4)]
-    [InlineData("ArchivosDuplicados", 5)]
+    [InlineData("MapaEspacio", 2)]
+    [InlineData("Limpieza", 3)]
+    [InlineData("ArchivosDuplicados", 4)]
     public async Task MainViewModel_NavigatesStorageAliasesToInternalTabs(string route, int expectedTabIndex)
     {
         var viewModel = new MainViewModel();
@@ -93,7 +93,7 @@ public class NavigationAndSecurityTests
         mainViewModel.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(mainViewModel.DiskHealthTabIndex)
-                && mainViewModel.DiskHealthTabIndex == 4)
+                && mainViewModel.DiskHealthTabIndex == 3)
                 tabSelected.TrySetResult(true);
             if (args.PropertyName == nameof(mainViewModel.CurrentSection)
                 && mainViewModel.CurrentSection == AppSection.SaludDiscos)
@@ -103,7 +103,7 @@ public class NavigationAndSecurityTests
         mainViewModel.NavigateCommand.Execute(nameof(AppSection.Limpieza));
         await Task.WhenAll(tabSelected.Task, sectionSelected.Task).WaitAsync(TimeSpan.FromSeconds(5));
 
-        Assert.Equal(4, mainViewModel.DiskHealthTabIndex);
+        Assert.Equal(3, mainViewModel.DiskHealthTabIndex);
         Assert.Equal(1, scanner.ScanCount);
         Assert.Same(snapshot, storageViewModel.Snapshot);
     }

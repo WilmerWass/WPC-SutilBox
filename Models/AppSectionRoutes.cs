@@ -26,10 +26,9 @@ public static class AppSectionRoutes
     public static int GetStorageTabIndex(AppSection section) => section switch
     {
         AppSection.VerificarUSB => 1,
-        AppSection.Almacenamiento => 2,
-        AppSection.MapaEspacio => 3,
-        AppSection.Limpieza => 4,
-        AppSection.ArchivosDuplicados => 5,
+        AppSection.Almacenamiento or AppSection.MapaEspacio => 2,
+        AppSection.Limpieza => 3,
+        AppSection.ArchivosDuplicados => 4,
         _ => 0
     };
 }

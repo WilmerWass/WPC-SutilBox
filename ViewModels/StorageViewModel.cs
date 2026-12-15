@@ -33,6 +33,11 @@ public sealed class StorageViewModel : ViewModelBase
     private bool _isTruncated;
     private bool _isRefreshingDiskHealth;
     private string _diskHealthStatus = "La salud SMART todavía no se ha consultado.";
+    private bool _isDrawerVisible = true;
+    private readonly ObservableCollection<StorageDriveCard> _driveCards = new();
+    private readonly ObservableCollection<DiskTreemapBox> _treemapBoxes = new();
+    private readonly ObservableCollection<DiskItemRow> _itemRows = new();
+    private readonly ObservableCollection<PathSegment> _breadcrumbs = new();
 
     public StorageViewModel(IStorageScanService scanService, IDiskHealthService diskHealthService, ILogService logService)
     {
@@ -55,6 +60,14 @@ public sealed class StorageViewModel : ViewModelBase
         EnterDirectoryCommand = new RelayCommand(EnterDirectory, parameter => parameter is StorageSnapshotNode { IsDirectory: true });
         GoUpCommand = new RelayCommand(_ => GoUp(), _ => CurrentDirectory?.Parent != null);
         OpenLocationCommand = new RelayCommand(OpenLocation);
+        SelectDriveCommand = new RelayCommand(SelectDrive);
+        JumpBreadcrumbCommand = new RelayCommand(JumpBreadcrumb);
+        ToggleDrawerCommand = new RelayCommand(_ => IsDrawerVisible = !IsDrawerVisible);
+        SelectBoxCommand = new RelayCommand(SelectBox);
+        ToggleCheckCommand = new RelayCommand(ToggleCheck);
+        ClearCheckedCommand = new RelayCommand(_ => ClearChecked());
+        RebuildDriveCards();
+        RebuildBreadcrumbs();
     }
 
     public ObservableCollection<StorageVolumeInfo> Volumes { get; }
@@ -68,6 +81,38 @@ public sealed class StorageViewModel : ViewModelBase
     public ICommand EnterDirectoryCommand { get; }
     public ICommand GoUpCommand { get; }
     public ICommand OpenLocationCommand { get; }
+    public ICommand SelectDriveCommand { get; }
+    public ICommand JumpBreadcrumbCommand { get; }
+    public ICommand ToggleDrawerCommand { get; }
+    public ICommand SelectBoxCommand { get; }
+    public ICommand ToggleCheckCommand { get; }
+    public ICommand ClearCheckedCommand { get; }
+    public ObservableCollection<StorageDriveCard> DriveCards => _driveCards;
+    public ObservableCollection<DiskTreemapBox> TreemapBoxes => _treemapBoxes;
+    public ObservableCollection<DiskItemRow> ItemRows => _itemRows;
+    public ObservableCollection<PathSegment> Breadcrumbs => _breadcrumbs;
+    public bool IsDrawerVisible { get => _isDrawerVisible; set { if (SetProperty(ref _isDrawerVisible, value)) OnPropertyChanged(nameof(DrawerToggleLabel)); } }
+    public string DrawerToggleLabel => IsDrawerVisible ? "◫ Ocultar lista lateral" : "◫ Mostrar lista lateral";
+    public string CurrentFolderName
+    {
+        get
+        {
+            if (CurrentDirectory != null) return CurrentDirectory.Name;
+            var name = Path.GetFileName(SelectedPath.TrimEnd('\\'));
+            return string.IsNullOrWhiteSpace(name) ? SelectedPath : name;
+        }
+    }
+    public string CurrentFolderPath => CurrentDirectory?.Path ?? CurrentPath;
+    public long CurrentFolderSizeBytes => CurrentDirectory?.SizeBytes ?? 0;
+    public string CurrentFolderTotalText => CurrentDirectory is null ? "—" : FormatSize(CurrentFolderSizeBytes);
+    public string ItemsCountText => $"{ItemRows.Count} ítems";
+    public bool HasTreemapBoxes => TreemapBoxes.Count > 0;
+    public DiskTreemapBox? PrimaryBox => TreemapBoxes.FirstOrDefault();
+    public IReadOnlyList<DiskTreemapBox> SecondaryBoxes => TreemapBoxes.Skip(1).ToArray();
+    public bool HasSecondaryBoxes => TreemapBoxes.Count > 1;
+    public int CheckedCount => ItemRows.Count(row => row.IsChecked);
+    public bool HasCheckedItems => CheckedCount > 0;
+    public string CheckedSummary => $"{CheckedCount} {(CheckedCount == 1 ? "seleccionado" : "seleccionados")} · {FormatSize(ItemRows.Where(row => row.IsChecked).Sum(row => row.SizeBytes))}";
 
     public StorageVolumeInfo? SelectedVolume
     {
@@ -123,6 +168,12 @@ public sealed class StorageViewModel : ViewModelBase
             OnPropertyChanged(nameof(TreemapItems));
             OnPropertyChanged(nameof(HiddenTreemapItemCount));
             OnPropertyChanged(nameof(CurrentDirectorySize));
+            RebuildTreemap();
+            RebuildItemRows();
+            RebuildBreadcrumbs();
+            OnPropertyChanged(nameof(CurrentFolderName));
+            OnPropertyChanged(nameof(CurrentFolderPath));
+            OnPropertyChanged(nameof(CurrentFolderTotalText));
             CommandManager.InvalidateRequerySuggested();
         }
     }
@@ -175,6 +226,128 @@ public sealed class StorageViewModel : ViewModelBase
         Volumes.Clear();
         foreach (var volume in _scanService.GetVolumes()) Volumes.Add(volume);
         SelectedVolume = Volumes.FirstOrDefault(v => v.Name == selectedName) ?? Volumes.FirstOrDefault();
+        RebuildDriveCards();
+    }
+
+    private void RebuildDriveCards()
+    {
+        _driveCards.Clear();
+        var systemRoot = Path.GetPathRoot(Environment.SystemDirectory) ?? string.Empty;
+        for (var i = 0; i < Volumes.Count; i++)
+        {
+            var volume = Volumes[i];
+            var disk = i < DiskHealth.Count ? DiskHealth[i] : null;
+            _driveCards.Add(new StorageDriveCard(volume, disk, string.Equals(volume.Name, systemRoot, StringComparison.OrdinalIgnoreCase), ReferenceEquals(SelectedVolume, volume)));
+        }
+    }
+
+    private void SelectDrive(object? parameter)
+    {
+        if (parameter is not StorageDriveCard card) return;
+        SelectedVolume = Volumes.FirstOrDefault(v => v.Name == card.Volume.Name);
+        SelectedPath = card.Volume.Name;
+        Snapshot = null;
+        CurrentDirectory = null;
+        RebuildDriveCards();
+        StatusMessage = $"Unidad seleccionada: {card.DisplayName}. Pulsa «Analizar unidad» para ver su mapa de espacio.";
+    }
+
+    private void RebuildTreemap()
+    {
+        _treemapBoxes.Clear();
+        if (CurrentDirectory is { } directory)
+        {
+            var total = Math.Max(1L, directory.SizeBytes);
+            foreach (var child in directory.Children.OrderByDescending(c => c.SizeBytes).Take(MaximumTreemapItems))
+                _treemapBoxes.Add(new DiskTreemapBox(child, total));
+        }
+        OnPropertyChanged(nameof(HasTreemapBoxes));
+        OnPropertyChanged(nameof(PrimaryBox));
+        OnPropertyChanged(nameof(SecondaryBoxes));
+        OnPropertyChanged(nameof(HasSecondaryBoxes));
+    }
+
+    private void RebuildItemRows()
+    {
+        _itemRows.Clear();
+        if (CurrentDirectory is { } directory)
+        {
+            var total = Math.Max(1L, directory.SizeBytes);
+            foreach (var child in directory.Children.OrderByDescending(c => c.SizeBytes))
+                _itemRows.Add(new DiskItemRow(child, total, IsProtectedNode(child)));
+        }
+        OnPropertyChanged(nameof(ItemsCountText));
+        NotifyCheckedChanged();
+    }
+
+    private static bool IsProtectedNode(StorageSnapshotNode node)
+    {
+        var protectedRoots = new[]
+        {
+            Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86)
+        }.Where(p => !string.IsNullOrWhiteSpace(p));
+        var path = node.Path.TrimEnd('\\');
+        return protectedRoots.Any(root => path.Equals(root.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith(root.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private void RebuildBreadcrumbs()
+    {
+        _breadcrumbs.Clear();
+        var chain = new List<StorageSnapshotNode>();
+        for (var node = CurrentDirectory; node != null; node = node.Parent)
+            chain.Add(node);
+        chain.Reverse();
+        if (chain.Count == 0)
+        {
+            var driveName = SelectedVolume?.Name ?? SelectedPath;
+            _breadcrumbs.Add(new PathSegment(driveName, driveName, null, true));
+            return;
+        }
+        for (var i = 0; i < chain.Count; i++)
+        {
+            var node = chain[i];
+            var name = node.Parent == null
+                ? (SelectedVolume is { } v ? $"Unidad {v.Name.TrimEnd('\\')}" : node.Name)
+                : node.Name;
+            _breadcrumbs.Add(new PathSegment(name, node.Path, node, i == chain.Count - 1));
+        }
+    }
+
+    private void JumpBreadcrumb(object? parameter)
+    {
+        if (parameter is PathSegment segment && segment.Node is { } node)
+            CurrentDirectory = node;
+    }
+
+    private void SelectBox(object? parameter)
+    {
+        foreach (var box in _treemapBoxes)
+            box.IsSelected = ReferenceEquals(box, parameter);
+    }
+
+    private void ToggleCheck(object? parameter)
+    {
+        if (parameter is DiskItemRow row && !row.IsProtected)
+        {
+            row.IsChecked = !row.IsChecked;
+            NotifyCheckedChanged();
+        }
+    }
+
+    private void ClearChecked()
+    {
+        foreach (var row in _itemRows) row.IsChecked = false;
+        NotifyCheckedChanged();
+    }
+
+    private void NotifyCheckedChanged()
+    {
+        OnPropertyChanged(nameof(CheckedCount));
+        OnPropertyChanged(nameof(HasCheckedItems));
+        OnPropertyChanged(nameof(CheckedSummary));
     }
 
     private void BrowseFolder()
@@ -294,6 +467,7 @@ public sealed class StorageViewModel : ViewModelBase
             DiskHealth.Clear();
             foreach (var disk in disks)
                 DiskHealth.Add(disk);
+            RebuildDriveCards();
 
             DiskHealthStatus = DiskHealth.Count == 0
                 ? "Windows no devolvió discos físicos para consultar."
@@ -309,5 +483,129 @@ public sealed class StorageViewModel : ViewModelBase
             IsRefreshingDiskHealth = false;
         }
     }
+}
 
+public sealed class StorageDriveCard
+{
+    public StorageDriveCard(StorageVolumeInfo volume, DiskHealthInfo? disk, bool isSystem, bool isSelected)
+    {
+        Volume = volume;
+        IsSystem = isSystem;
+        IsSelected = isSelected;
+        var letter = volume.Name.TrimEnd('\\');
+        var label = string.IsNullOrWhiteSpace(volume.Label) ? (isSystem ? "Sistema" : "Datos") : volume.Label;
+        DisplayName = $"Unidad {letter} ({label})";
+        UsedText = FormatGb(volume.UsedBytes);
+        TotalText = $"/ {FormatGb(volume.TotalBytes)}";
+        FreeText = $"{volume.FormattedAvailable} libres";
+        Model = disk != null && !string.IsNullOrWhiteSpace(disk.Model) ? disk.Model : "Disco local";
+        UsedPercent = volume.TotalBytes > 0 ? Math.Round(volume.UsedBytes * 100.0 / volume.TotalBytes, 1) : 0;
+        SmartBadge = disk == null || !disk.SmartStatusKnown
+            ? "SMART sin datos"
+            : !disk.SmartOk
+                ? "SMART · Revisar"
+                : disk.Temperature > 0 ? $"{disk.Temperature} °C · OK" : "SMART OK";
+    }
+
+    public StorageVolumeInfo Volume { get; }
+    public bool IsSystem { get; }
+    public bool IsSelected { get; }
+    public string DisplayName { get; }
+    public string UsedText { get; }
+    public string TotalText { get; }
+    public string FreeText { get; }
+    public string Model { get; }
+    public double UsedPercent { get; }
+    public string SmartBadge { get; }
+    public string AccentColor => IsSystem ? "#648FFF" : "#43D6E6";
+
+    private static string FormatGb(long bytes)
+    {
+        double gb = bytes / (1024.0 * 1024.0 * 1024.0);
+        return gb >= 1.0 ? $"{gb:0.0}" : $"{gb:0.00}";
+    }
+}
+
+public sealed class PathSegment
+{
+    public PathSegment(string name, string path, StorageSnapshotNode? node, bool isCurrent)
+    {
+        Name = name;
+        Path = path;
+        Node = node;
+        IsCurrent = isCurrent;
+    }
+
+    public string Name { get; }
+    public string Path { get; }
+    public StorageSnapshotNode? Node { get; }
+    public bool IsCurrent { get; }
+    public string Foreground => IsCurrent ? "#43D6E6" : "#BAC7E1";
+    public string FontWeight => IsCurrent ? "Bold" : "Normal";
+}
+
+public sealed class DiskTreemapBox : ViewModelBase
+{
+    private bool _isSelected;
+    public DiskTreemapBox(StorageSnapshotNode node, long totalBytes)
+    {
+        Node = node;
+        IsFolder = node.IsDirectory;
+        IsSelected = false;
+        var pct = totalBytes > 0 ? (int)Math.Round(node.SizeBytes * 100.0 / totalBytes) : 0;
+        PercentText = $"{Math.Max(3, pct)}%";
+        PreviewItems = node.Children.OrderByDescending(c => c.SizeBytes).Take(3)
+            .Select(c => new TreemapPreview(c.Name, c.FormattedSize)).ToArray();
+        Background = node.IsDirectory ? "#294873" : "#1D2841";
+        BorderBrush = node.IsDirectory ? "#5676B3" : "#2B3855";
+    }
+
+    public StorageSnapshotNode Node { get; }
+    public string Name => Node.Name;
+    public string Path => Node.Path;
+    public string FormattedSize => Node.FormattedSize;
+    public string PercentText { get; }
+    public bool IsFolder { get; }
+    public string Background { get; }
+    public string BorderBrush { get; }
+    public IReadOnlyList<TreemapPreview> PreviewItems { get; }
+    public bool HasPreview => PreviewItems.Count > 0;
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set { if (SetProperty(ref _isSelected, value)) OnPropertyChanged(nameof(OutlineBrush)); }
+    }
+    public string OutlineBrush => IsSelected ? "#43D6E6" : BorderBrush;
+}
+
+public sealed record TreemapPreview(string Name, string Size);
+
+public sealed class DiskItemRow : ViewModelBase
+{
+    private bool _isChecked;
+    public DiskItemRow(StorageSnapshotNode node, long totalBytes, bool isProtected)
+    {
+        Node = node;
+        IsProtected = isProtected;
+        var pct = totalBytes > 0 ? (int)Math.Round(node.SizeBytes * 100.0 / totalBytes) : 0;
+        PercentText = $"{Math.Max(3, pct)}%";
+        SafetyTag = isProtected ? "Sistema protegido" : node.IsDirectory ? "Carpeta" : "Archivo";
+        Icon = node.IsDirectory ? "📁" : isProtected ? "🔒" : "📄";
+    }
+
+    public StorageSnapshotNode Node { get; }
+    public string Name => Node.Name;
+    public string Path => Node.Path;
+    public long SizeBytes => Node.SizeBytes;
+    public string FormattedSize => Node.FormattedSize;
+    public string PercentText { get; }
+    public bool IsProtected { get; }
+    public bool IsFolder => Node.IsDirectory;
+    public string SafetyTag { get; }
+    public string Icon { get; }
+    public bool IsChecked
+    {
+        get => _isChecked;
+        set => SetProperty(ref _isChecked, value);
+    }
 }

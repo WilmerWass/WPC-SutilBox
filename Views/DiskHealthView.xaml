@@ -1,154 +1,401 @@
-﻿<UserControl x:Class="Wpc_SutilBox.Views.DiskHealthView"
+<UserControl x:Class="Wpc_SutilBox.Views.DiskHealthView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
-             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:views="clr-namespace:Wpc_SutilBox.Views"
-             mc:Ignorable="d" 
+             mc:Ignorable="d"
              d:DesignHeight="620" d:DesignWidth="960">
-    <Grid Style="{StaticResource AnimatedViewStyle}">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
+    <UserControl.Resources>
+        <Style x:Key="AmberButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#F4C36B"/>
+            <Setter Property="Foreground" Value="#11182B"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Padding" Value="14,8"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="10" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="DriveCardStyle" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Background" Value="#171F34"/>
+            <Setter Property="BorderBrush" Value="#2B3855"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="16"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="12" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter Property="Background" Value="#1C2640"/>
+                    <Setter Property="BorderBrush" Value="#648FFF"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
 
-        <!-- HEADER UNIFICADO (proto 4.html) -->
-        <Grid Grid.Row="0" Margin="0,0,0,16">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
+    <TabControl x:Name="ModuleTabs"
+                Background="Transparent"
+                BorderThickness="0"
+                SelectedIndex="{Binding DataContext.DiskHealthTabIndex, RelativeSource={RelativeSource AncestorType=Window}, Mode=TwoWay}">
+        <TabItem Header="Discos y espacio">
+            <Grid Margin="0,8,0,0" MinWidth="0" MinHeight="0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
 
-            <StackPanel Grid.Column="0">
-                <TextBlock Text="ALMACENAMIENTO UNIFICADO"
-                           FontSize="10"
-                           FontWeight="SemiBold"
-                           Foreground="#43D6E6"/>
-                <TextBlock Text="Discos y espacio"
-                           FontSize="24"
-                           FontWeight="Bold"
-                           Foreground="White"
-                           Margin="0,2,0,2"/>
-                <TextBlock Text="Salud física SMART, análisis de carpetas, mapa proporcional, limpieza segura y archivos duplicados."
-                           FontSize="12"
-                           Foreground="#98A8C7"
-                           TextWrapping="Wrap"/>
-            </StackPanel>
+                <!-- Cabecera -->
+                <Grid Grid.Row="0" Margin="0,0,0,14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="ALMACENAMIENTO UNIFICADO" FontSize="10" FontWeight="SemiBold" Foreground="#43D6E6"/>
+                        <TextBlock Text="Discos y espacio" FontSize="24" FontWeight="Bold" Foreground="White" Margin="0,2,0,2"/>
+                        <TextBlock Text="Haz doble clic en cualquier caja para entrar en sus subcarpetas o selecciona archivos en la lista derecha."
+                                   FontSize="12" Foreground="#98A8C7" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <Button Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource AmberButtonStyle}"
+                            Content="🧹 Limpiar temporales"
+                            Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                            CommandParameter="Limpieza"/>
+                </Grid>
 
-            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button Content="↻  Actualizar discos"
-                        Command="{Binding RefreshDiskHealthCommand}"
-                        Style="{StaticResource SecondaryButtonStyle}"
-                        Padding="14,8"/>
-            </StackPanel>
-        </Grid>
+                <!-- Tarjetas de unidad + espacio revisable -->
+                <Grid Grid.Row="1" Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <ItemsControl Grid.Column="0" Grid.ColumnSpan="2" ItemsSource="{Binding DriveCards}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="2"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource DriveCardStyle}" Margin="0,0,5,6"
+                                        Command="{Binding DataContext.SelectDriveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}">
+                                    <StackPanel>
+                                        <Grid>
+                                            <TextBlock Text="{Binding DisplayName}" FontSize="12" FontWeight="SemiBold" Foreground="White"/>
+                                            <Border HorizontalAlignment="Right" CornerRadius="8" Padding="8,2" Background="#173B35">
+                                                <TextBlock Text="{Binding SmartBadge}" FontSize="11" Foreground="#42D5A2"/>
+                                            </Border>
+                                        </Grid>
+                                        <StackPanel Orientation="Horizontal" Margin="0,5,0,2">
+                                            <TextBlock Text="{Binding UsedText}" FontSize="20" FontWeight="Bold" FontFamily="Consolas" Foreground="White"/>
+                                            <TextBlock Text="{Binding TotalText}" FontSize="11" Foreground="#98A8C7" VerticalAlignment="Bottom" Margin="4,0,0,3"/>
+                                        </StackPanel>
+                                        <ProgressBar Value="{Binding UsedPercent, Mode=OneWay}" Maximum="100" Height="6"
+                                                     Foreground="{Binding AccentColor}" Background="#2A3550" BorderThickness="0"/>
+                                        <TextBlock Margin="0,6,0,0" FontSize="11" Foreground="#98A8C7">
+                                            <Run Text="{Binding FreeText, Mode=OneWay}"/>
+                                            <Run Text=" · "/>
+                                            <Run Text="{Binding Model, Mode=OneWay}"/>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
 
-        <!-- RESUMEN RÁPIDO DE VOLÚMENES -->
-        <ItemsControl Grid.Row="1" ItemsSource="{Binding Volumes}" Margin="0,0,0,14">
-            <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                    <UniformGrid Columns="3"/>
-                </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                    <Border Background="#171F34"
-                            BorderBrush="#2B3855"
-                            BorderThickness="1"
-                            CornerRadius="12"
-                            Padding="14"
-                            Margin="0,0,10,6">
+                    <Border Grid.Column="2" Background="#171F34" BorderBrush="#2B3855" BorderThickness="1"
+                            CornerRadius="12" Padding="16" Margin="5,0,0,6">
                         <StackPanel>
                             <Grid>
-                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" Foreground="White"/>
-                                <TextBlock Text="{Binding FormattedAvailable, StringFormat='{}{0} libres'}"
-                                           HorizontalAlignment="Right"
-                                           FontSize="11"
-                                           FontWeight="SemiBold"
-                                           Foreground="#42D5A2"/>
+                                <TextBlock Text="Espacio revisable rápido" FontSize="12" FontWeight="SemiBold" Foreground="White"/>
+                                <Border HorizontalAlignment="Right" CornerRadius="8" Padding="8,2" Background="#44361F">
+                                    <TextBlock Text="Seguro" FontSize="11" Foreground="#F4C36B"/>
+                                </Border>
                             </Grid>
-                            <TextBlock Text="{Binding Label}"
-                                       FontSize="11"
-                                       Foreground="#98A8C7"
-                                       Margin="0,3,0,8"/>
-                            <ProgressBar Value="{Binding UsedPercentage, Mode=OneWay}"
-                                         Maximum="100"
-                                         Height="6"
-                                         Foreground="#648FFF"
-                                         Background="#2A3550"
-                                         BorderThickness="0"/>
-                            <TextBlock Text="{Binding FormattedTotal, StringFormat='Capacidad total: {0}'}"
-                                       FontSize="11"
-                                       Foreground="#98A8C7"
-                                       Margin="0,6,0,0"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,5,0,2">
+                                <TextBlock Text="{Binding DataContext.CleanupViewModel.FormattedEstimatedBytes, RelativeSource={RelativeSource AncestorType=Window}}"
+                                           FontSize="20" FontWeight="Bold" FontFamily="Consolas" Foreground="White"/>
+                            </StackPanel>
+                            <TextBlock Margin="0,8,0,0" FontSize="11" Foreground="#98A8C7" TextWrapping="Wrap"
+                                       Text="Temporales de Windows y caché de usuario sin tocar documentos."/>
                         </StackPanel>
                     </Border>
-                </DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
+                </Grid>
 
-        <!-- PESTAÑAS INTERNAS (proto 4.html) -->
-        <TabControl Grid.Row="2"
-                    SelectedIndex="{Binding DataContext.DiskHealthTabIndex, RelativeSource={RelativeSource AncestorType=Window}, Mode=TwoWay}">
-            <TabItem Header="Salud y SMART">
-                <Grid Margin="0,8,0,0">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                    </Grid.RowDefinitions>
+                <!-- Breadcrumb y lista lateral -->
+                <Grid Grid.Row="2" Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="↑ Subir nivel" Command="{Binding GoUpCommand}"
+                                Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" Margin="0,0,8,0"/>
+                        <Border Background="#171F34" BorderBrush="#2B3855" BorderThickness="1" CornerRadius="8" Padding="8,5">
+                            <ItemsControl ItemsSource="{Binding Breadcrumbs}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Content="{Binding Name}" Command="{Binding DataContext.JumpBreadcrumbCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}" Background="Transparent" BorderThickness="0"
+                                                    Foreground="{Binding Foreground}" FontWeight="{Binding FontWeight}" FontSize="12" Padding="2,0" Cursor="Hand"/>
+                                            <TextBlock Text="/" Foreground="#98A8C7" Margin="3,0" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Border>
+                    </StackPanel>
+                    <Button Grid.Column="1" Content="{Binding DrawerToggleLabel}" Command="{Binding ToggleDrawerCommand}"
+                            Style="{StaticResource SecondaryButtonStyle}" Padding="10,6"/>
+                </Grid>
 
-                    <TextBlock Grid.Row="0"
-                               Text="{Binding DiskHealthStatus}"
-                               Foreground="#98A8C7"
-                               FontSize="12"
-                               Margin="0,0,0,10"
-                               TextWrapping="Wrap"/>
+                <!-- Contenido principal: treemap + lista -->
+                <Grid Grid.Row="3" MinWidth="0" MinHeight="0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="7*"/>
+                        <ColumnDefinition Width="8"/>
+                        <ColumnDefinition Width="5*"/>
+                    </Grid.ColumnDefinitions>
 
-                    <Border Grid.Row="1"
-                            Background="#171F34"
-                            BorderBrush="#2B3855"
-                            BorderThickness="1"
-                            CornerRadius="12"
-                            Padding="8">
+                    <!-- Treemap -->
+                    <Border Grid.Column="0" Background="#171F34" BorderBrush="#2B3855" BorderThickness="1" CornerRadius="12" Padding="14">
                         <Grid>
-                            <DataGrid ItemsSource="{Binding DiskHealth}" AutoGenerateColumns="False"
-                                      IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column">
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Modelo" Binding="{Binding Model}" Width="2*"/>
-                                    <DataGridTextColumn Header="Capacidad" Binding="{Binding Capacity}" Width="120"/>
-                                    <DataGridTextColumn Header="Estado SMART" Binding="{Binding SmartStatus}" Width="140"/>
-                                    <DataGridTextColumn Header="Temperatura °C" Binding="{Binding TemperatureDisplay}" Width="130"/>
-                                    <DataGridTextColumn Header="Identificador" Binding="{Binding DeviceId}" Width="*"/>
-                                </DataGrid.Columns>
-                            </DataGrid>
-                            <ProgressBar Height="3" VerticalAlignment="Top" IsIndeterminate="True" Panel.ZIndex="1"
-                                         Foreground="#43D6E6"
-                                         Visibility="{Binding IsRefreshingDiskHealth, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <Grid Grid.Row="0" Margin="0,0,0,10">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Border Background="#10172A" BorderBrush="#2B3855" BorderThickness="1" CornerRadius="6" Padding="6,2">
+                                        <TextBlock Text="{Binding CurrentFolderPath}" FontFamily="Consolas" FontSize="10" Foreground="#43D6E6"/>
+                                    </Border>
+                                    <TextBlock Text="{Binding CurrentFolderName}" FontSize="12" FontWeight="Bold" Foreground="White" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" FontFamily="Consolas" FontSize="11" Foreground="#98A8C7">
+                                    <Run Text="Total en vista: "/>
+                                    <Run Text="{Binding CurrentFolderTotalText, Mode=OneWay}" Foreground="White" FontWeight="Bold"/>
+                                </TextBlock>
+                            </Grid>
+
+                            <Border Grid.Row="1" Background="#10172A" BorderBrush="#2B3855" BorderThickness="1" CornerRadius="10" Padding="10" MinHeight="230">
+                                <Grid>
+                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
+                                                Visibility="{Binding HasTreemapBoxes, Converter={StaticResource InvertedBooleanToVisibilityConverter}}">
+                                        <TextBlock Text="Sin mapa de espacio todavía" Foreground="White" FontWeight="SemiBold" FontSize="13" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="Analiza la unidad para ver sus cajas proporcionales sin modificar archivos."
+                                                   Foreground="#98A8C7" FontSize="11" HorizontalAlignment="Center" Margin="0,4,0,10" TextAlignment="Center"/>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                            <Button Content="Analizar unidad" Command="{Binding ScanCommand}" Style="{StaticResource PrimaryButtonStyle}" Padding="14,6" Margin="0,0,8,0"/>
+                                            <Button Content="Cancelar" Command="{Binding CancelCommand}" Style="{StaticResource SecondaryButtonStyle}" Padding="12,6"/>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding StatusMessage}" Foreground="#98A8C7" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0" MaxWidth="360" TextAlignment="Center"/>
+                                    </StackPanel>
+
+                                    <Grid Visibility="{Binding HasTreemapBoxes, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="7*"/>
+                                            <ColumnDefinition Width="6"/>
+                                            <ColumnDefinition Width="5*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Border Grid.Column="0" Background="{Binding PrimaryBox.Background}" BorderBrush="{Binding PrimaryBox.OutlineBrush}"
+                                                BorderThickness="1" CornerRadius="10" Padding="10" Cursor="Hand"
+                                                MouseLeftButtonDown="TreemapBox_MouseLeftButtonDown" DataContext="{Binding PrimaryBox}">
+                                            <Grid>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="*"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                </Grid.RowDefinitions>
+                                                <Grid Grid.Row="0">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="📁" FontSize="12" Margin="0,0,4,0"/>
+                                                        <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="12" Foreground="White" TextTrimming="CharacterEllipsis" MaxWidth="150"/>
+                                                    </StackPanel>
+                                                    <Border HorizontalAlignment="Right" Background="#4D000000" CornerRadius="6" Padding="5,1">
+                                                        <TextBlock Text="{Binding PercentText}" FontFamily="Consolas" FontSize="10" Foreground="White"/>
+                                                    </Border>
+                                                </Grid>
+                                                <TextBlock Grid.Row="1" Text="{Binding Path}" FontFamily="Consolas" FontSize="10" Foreground="#D0DCF5" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
+                                                <ItemsControl Grid.Row="2" ItemsSource="{Binding PreviewItems}" Margin="0,10,0,6"
+                                                              Visibility="{Binding HasPreview, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <UniformGrid Columns="3"/>
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Border Background="#4D000000" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="6" Padding="6,4" Margin="0,0,4,0">
+                                                                <StackPanel>
+                                                                    <TextBlock Text="{Binding Name}" FontSize="10" Foreground="White" TextTrimming="CharacterEllipsis"/>
+                                                                    <TextBlock Text="{Binding Size}" FontFamily="Consolas" FontSize="10" FontWeight="SemiBold" Foreground="#43D6E6"/>
+                                                                </StackPanel>
+                                                            </Border>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                                <Grid Grid.Row="3">
+                                                    <TextBlock Text="Doble clic para entrar" FontSize="11" Foreground="#C4D5F5" VerticalAlignment="Bottom"/>
+                                                    <TextBlock Text="{Binding FormattedSize}" HorizontalAlignment="Right" FontFamily="Consolas" FontSize="14" FontWeight="Bold" Foreground="White"/>
+                                                </Grid>
+                                            </Grid>
+                                        </Border>
+
+                                        <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                                            <ItemsControl ItemsSource="{Binding SecondaryBoxes}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Background="{Binding Background}" BorderBrush="{Binding OutlineBrush}" BorderThickness="1"
+                                                                CornerRadius="10" Padding="9" Margin="0,0,0,6" MinHeight="64" Cursor="Hand"
+                                                                MouseLeftButtonDown="TreemapBox_MouseLeftButtonDown">
+                                                            <Grid>
+                                                                <Grid.RowDefinitions>
+                                                                    <RowDefinition Height="Auto"/>
+                                                                    <RowDefinition Height="*"/>
+                                                                    <RowDefinition Height="Auto"/>
+                                                                </Grid.RowDefinitions>
+                                                                <Grid Grid.Row="0">
+                                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="11" Foreground="White" TextTrimming="CharacterEllipsis" Margin="0,0,42,0"/>
+                                                                    <Border HorizontalAlignment="Right" Background="#4D000000" CornerRadius="6" Padding="4,1">
+                                                                        <TextBlock Text="{Binding PercentText}" FontFamily="Consolas" FontSize="10" Foreground="White"/>
+                                                                    </Border>
+                                                                </Grid>
+                                                                <TextBlock Grid.Row="1" Text="{Binding Path}" FontFamily="Consolas" FontSize="9" Foreground="#C4D5F5" TextTrimming="CharacterEllipsis" Margin="0,2,0,2"/>
+                                                                <TextBlock Grid.Row="2" Text="{Binding FormattedSize}" FontFamily="Consolas" FontSize="12" FontWeight="Bold" Foreground="White"/>
+                                                            </Grid>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </ScrollViewer>
+                                    </Grid>
+                                </Grid>
+                            </Border>
+
+                            <TextBlock Grid.Row="2" Margin="0,8,0,0" FontSize="11" Foreground="#98A8C7"
+                                       Text="Un clic resalta el elemento · Doble clic entra dentro de cualquier carpeta para ver sus subcajas proporcionales."/>
+                        </Grid>
+                    </Border>
+
+                    <!-- Lista lateral -->
+                    <Border Grid.Column="2" Background="#171F34" BorderBrush="#2B3855" BorderThickness="1" CornerRadius="12" Padding="14"
+                            Visibility="{Binding IsDrawerVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <Grid Grid.Row="0" Margin="0,0,0,8">
+                                <StackPanel>
+                                    <TextBlock FontWeight="Bold" FontSize="13" Foreground="White">
+                                        <Run Text="Contenido de "/>
+                                        <Run Text="{Binding CurrentFolderName, Mode=OneWay}"/>
+                                    </TextBlock>
+                                    <TextBlock Text="Selecciona archivos o carpetas para eliminar con confirmación" FontSize="11" Foreground="#98A8C7" Margin="0,2,0,0"/>
+                                </StackPanel>
+                                <TextBlock Text="{Binding ItemsCountText}" HorizontalAlignment="Right" FontFamily="Consolas" FontSize="11" Foreground="#98A8C7" VerticalAlignment="Top"/>
+                            </Grid>
+
+                            <Border Grid.Row="1" Background="#492733" BorderBrush="#FF7885" BorderThickness="1" CornerRadius="10" Padding="10" Margin="0,0,0,8"
+                                    Visibility="{Binding HasCheckedItems, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <Grid>
+                                    <TextBlock Text="{Binding CheckedSummary}" Foreground="White" FontSize="12" VerticalAlignment="Center"/>
+                                    <Button HorizontalAlignment="Right" Content="Limpiar" Command="{Binding ClearCheckedCommand}"
+                                            Style="{StaticResource SecondaryButtonStyle}" Padding="8,3" FontSize="11"/>
+                                </Grid>
+                            </Border>
+
+                            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding ItemRows}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="#10172A" BorderBrush="#2B3855" BorderThickness="1" CornerRadius="10" Padding="9" Margin="0,0,0,6"
+                                                    MouseLeftButtonDown="DiskItemRow_MouseLeftButtonDown">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <CheckBox Grid.Column="0" VerticalAlignment="Top" Margin="0,2,7,0"
+                                                              IsChecked="{Binding IsChecked, Mode=OneWay}"
+                                                              IsEnabled="{Binding IsProtected, Converter={StaticResource InverseBoolConverter}}"
+                                                              Click="ItemCheckBox_Click"/>
+                                                    <StackPanel Grid.Column="1">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Text="{Binding Icon}" FontSize="11" Margin="0,0,4,0"/>
+                                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="11" Foreground="White" TextTrimming="CharacterEllipsis" MaxWidth="200"/>
+                                                        </StackPanel>
+                                                        <TextBlock Text="{Binding Path}" FontFamily="Consolas" FontSize="9" Foreground="#98A8C7" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}" Margin="0,2,0,2"/>
+                                                        <Border HorizontalAlignment="Left" Background="#1D2841" CornerRadius="5" Padding="5,1">
+                                                            <TextBlock Text="{Binding SafetyTag}" FontSize="9" Foreground="#98A8C7"/>
+                                                        </Border>
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="2" HorizontalAlignment="Right">
+                                                        <TextBlock Text="{Binding FormattedSize}" FontFamily="Consolas" FontSize="11" FontWeight="Bold" Foreground="White" HorizontalAlignment="Right"/>
+                                                        <TextBlock Text="{Binding PercentText}" FontFamily="Consolas" FontSize="9" Foreground="#98A8C7" HorizontalAlignment="Right"/>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+
+                            <Border Grid.Row="3" Background="#332B1E" BorderBrush="#66502B" BorderThickness="1" CornerRadius="10" Padding="9" Margin="0,8,0,0">
+                                <TextBlock Text="Las rutas críticas y componentes del sistema están bloqueados contra borrado accidental." FontSize="10" Foreground="#F3D49B" TextWrapping="Wrap"/>
+                            </Border>
                         </Grid>
                     </Border>
                 </Grid>
-            </TabItem>
+            </Grid>
+        </TabItem>
 
-            <TabItem Header="Unidades USB">
-                <views:UsbStorageView DataContext="{Binding DataContext.UsbStorageViewModel, RelativeSource={RelativeSource AncestorType=Window}}"/>
-            </TabItem>
+        <TabItem Header="Unidades USB">
+            <views:UsbStorageView DataContext="{Binding DataContext.UsbStorageViewModel, RelativeSource={RelativeSource AncestorType=Window}}"/>
+        </TabItem>
 
-            <TabItem Header="Explorador">
-                <views:CleaningView DataContext="{Binding DataContext.StorageViewModel, RelativeSource={RelativeSource AncestorType=Window}}"/>
-            </TabItem>
+        <TabItem Header="Explorador">
+            <views:CleaningView DataContext="{Binding DataContext.StorageViewModel, RelativeSource={RelativeSource AncestorType=Window}}"/>
+        </TabItem>
 
-            <TabItem Header="Mapa de espacio">
-                <views:SpaceMapView DataContext="{Binding DataContext.StorageViewModel, RelativeSource={RelativeSource AncestorType=Window}}"/>
-            </TabItem>
+        <TabItem Header="Limpieza segura">
+            <views:CleanupView DataContext="{Binding DataContext.CleanupViewModel, RelativeSource={RelativeSource AncestorType=Window}}"/>
+        </TabItem>
 
-            <TabItem Header="Limpieza segura">
-                <views:CleanupView DataContext="{Binding DataContext.CleanupViewModel, RelativeSource={RelativeSource AncestorType=Window}}"/>
-            </TabItem>
-
-            <TabItem Header="Archivos duplicados">
-                <views:DuplicateFilesView DataContext="{Binding DataContext.DuplicateFilesViewModel, RelativeSource={RelativeSource AncestorType=Window}}"/>
-            </TabItem>
-        </TabControl>
-    </Grid>
+        <TabItem Header="Archivos duplicados">
+            <views:DuplicateFilesView DataContext="{Binding DataContext.DuplicateFilesViewModel, RelativeSource={RelativeSource AncestorType=Window}}"/>
+        </TabItem>
+    </TabControl>
 </UserControl>
