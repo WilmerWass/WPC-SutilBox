@@ -1,7 +1,10 @@
 using System;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
@@ -39,6 +42,9 @@ namespace Wpc_SutilBox.ViewModels
         private string _diskHealthSummary = "No disponible";
         private string _diskHealthDetail = "El estado SMART no está disponible.";
         private string _diskHealthTemperatureText = "Temp: No disp.";
+        private double _ramUsedGb;
+        private double _ramTotalGb;
+        private string _cpuSpeedText = string.Empty;
 
         // Saludo contextual
         private string _greetingMessage = "Bienvenido";
@@ -50,7 +56,21 @@ namespace Wpc_SutilBox.ViewModels
         private int _healthCritical;
 
         public double CpuUsage { get => _cpuUsage; private set => SetProperty(ref _cpuUsage, value); }
-        public double RamUsage { get => _ramUsage; private set => SetProperty(ref _ramUsage, value); }
+        public double RamUsage
+        {
+            get => _ramUsage;
+            private set
+            {
+                if (SetProperty(ref _ramUsage, value))
+                {
+                    OnPropertyChanged(nameof(RamBadgeText));
+                    OnPropertyChanged(nameof(IsRamHigh));
+                    OnPropertyChanged(nameof(RamBadgeBg));
+                    OnPropertyChanged(nameof(RamBadgeFg));
+                    OnPropertyChanged(nameof(RamBarColor));
+                }
+            }
+        }
         public double? CpuTempC { get => _cpuTempC; private set => SetProperty(ref _cpuTempC, value); }
         public string CpuTempStatus { get => _cpuTempStatus; private set => SetProperty(ref _cpuTempStatus, value); }
         public string? CpuTempText { get => _cpuTempText; private set => SetProperty(ref _cpuTempText, value); }
@@ -59,12 +79,68 @@ namespace Wpc_SutilBox.ViewModels
         public string StatusMessage { get => _statusMessage; private set => SetProperty(ref _statusMessage, value); }
         public bool IsBusy { get => _isBusy; private set => SetProperty(ref _isBusy, value); }
         public SecurityStatus SecurityStatus { get => _securityStatus; private set => SetProperty(ref _securityStatus, value); }
-        public SystemInfo? SystemInfo { get => _systemInfo; private set => SetProperty(ref _systemInfo, value); }
-        public StorageVolumeInfo? SystemVolume { get => _systemVolume; private set => SetProperty(ref _systemVolume, value); }
+        public SystemInfo? SystemInfo
+        {
+            get => _systemInfo;
+            private set
+            {
+                if (SetProperty(ref _systemInfo, value))
+                {
+                    OnPropertyChanged(nameof(CpuModelText));
+                    OnPropertyChanged(nameof(CpuSpeedText));
+                }
+            }
+        }
+        public StorageVolumeInfo? SystemVolume
+        {
+            get => _systemVolume;
+            private set
+            {
+                if (SetProperty(ref _systemVolume, value))
+                {
+                    OnPropertyChanged(nameof(DiskUsedText));
+                    OnPropertyChanged(nameof(DiskTotalText));
+                    OnPropertyChanged(nameof(DiskBadgeText));
+                    OnPropertyChanged(nameof(DiskCaption));
+                    OnPropertyChanged(nameof(IsDiskLow));
+                    OnPropertyChanged(nameof(DiskBadgeBg));
+                    OnPropertyChanged(nameof(DiskBadgeFg));
+                    OnPropertyChanged(nameof(DiskBarColor));
+                }
+            }
+        }
         public string DiskHealthSummary { get => _diskHealthSummary; private set => SetProperty(ref _diskHealthSummary, value); }
         public string DiskHealthDetail { get => _diskHealthDetail; private set => SetProperty(ref _diskHealthDetail, value); }
         public string DiskHealthTemperatureText { get => _diskHealthTemperatureText; private set => SetProperty(ref _diskHealthTemperatureText, value); }
         public ObservableCollection<DiskHealthInfo> Disks { get; } = new();
+
+        public double RamUsedGb { get => _ramUsedGb; private set => _ramUsedGb = value; }
+        public double RamTotalGb { get => _ramTotalGb; private set => _ramTotalGb = value; }
+        public string CpuModelText => SystemInfo?.Processor ?? "No disponible";
+        public string CpuSpeedText => _cpuSpeedText;
+        public string RamBadgeText => $"{RamUsage:0}%";
+        public bool IsRamHigh => RamUsage >= 80;
+        public string RamUsedText => RamUsedGb.ToString("0.0", CultureInfo.InvariantCulture);
+        public string RamTotalText => $"/ {RamTotalGb.ToString("0.0", CultureInfo.InvariantCulture)} GB";
+        public string RamFreeText => $"{Math.Max(0, RamTotalGb - RamUsedGb).ToString("0.0", CultureInfo.InvariantCulture)} GB libres disponibles";
+        public string RamBadgeBg => IsRamHigh ? "#44361F" : "#173B35";
+        public string RamBadgeFg => IsRamHigh ? "#F4C36B" : "#42D5A2";
+        public string RamBarColor => IsRamHigh ? "#F4C36B" : "#42D5A2";
+        public string DiskUsedText => SystemVolume == null ? "—" : (SystemVolume.UsedBytes / (1024.0 * 1024.0 * 1024.0)).ToString("0.0", CultureInfo.InvariantCulture);
+        public string DiskTotalText => SystemVolume == null ? "/ — GB" : $"/ {(SystemVolume.TotalBytes / (1024.0 * 1024.0 * 1024.0)).ToString("0", CultureInfo.InvariantCulture)} GB";
+        public string DiskBadgeText => SystemVolume == null ? "No disp." : $"{SystemVolume.FormattedAvailable} libres";
+        public string DiskCaption => SystemVolume == null ? "No disponible" : $"{SystemVolume.UsedPercentage:0}% ocupado · {SystemVolume.Name}";
+        public bool IsDiskLow => SystemVolume != null && SystemVolume.AvailableBytes < 25L * 1024 * 1024 * 1024;
+        public string DiskBadgeBg => IsDiskLow ? "#492733" : "#173B35";
+        public string DiskBadgeFg => IsDiskLow ? "#FF9BA5" : "#42D5A2";
+        public string DiskBarColor => IsDiskLow ? "#FF7885" : "#648FFF";
+        public bool IsDiskHealthy => Disks.Any(d => d.SmartStatusKnown && d.SmartOk) && !Disks.Any(d => d.SmartStatusKnown && !d.SmartOk);
+        public string DiskHealthBadgeText => Disks.Count == 0 || !Disks.Any(d => d.SmartStatusKnown)
+            ? "SMART sin datos"
+            : Disks.Any(d => d.SmartStatusKnown && !d.SmartOk) ? "SMART · Revisar" : "SMART OK";
+        public string DiskHealthColor => IsDiskHealthy ? "#42D5A2" : Disks.Any(d => d.SmartStatusKnown && !d.SmartOk) ? "#FF7885" : "#98A8C7";
+        public string DiskHealthBadgeBg => IsDiskHealthy ? "#173B35" : Disks.Any(d => d.SmartStatusKnown && !d.SmartOk) ? "#492733" : "#1D2841";
+        public string DiskHealthBadgeFg => IsDiskHealthy ? "#42D5A2" : Disks.Any(d => d.SmartStatusKnown && !d.SmartOk) ? "#FF9BA5" : "#98A8C7";
 
         public string GreetingMessage { get => _greetingMessage; private set => SetProperty(ref _greetingMessage, value); }
         public int? HealthScore
@@ -157,11 +233,17 @@ namespace Wpc_SutilBox.ViewModels
             try
             {
                 SystemInfo = await _systemInfoService.GetSystemInfoAsync();
+                var speedMatch = Regex.Match(SystemInfo?.Processor ?? string.Empty, @"@\s*([\d.,]+)\s*GHz", RegexOptions.IgnoreCase);
+                _cpuSpeedText = speedMatch.Success
+                    ? $"{speedMatch.Groups[1].Value.Replace(',', '.')} GHz"
+                    : string.Empty;
+                OnPropertyChanged(nameof(CpuSpeedText));
 
                 // CPU y RAM
                 var usage = await _monitoringService.GetSystemUsageAsync();
                 CpuUsage = usage.CpuUsage;
                 RamUsage = usage.RamUsage;
+                UpdateMemoryMetrics();
 
                 // Temperatura
                 try
@@ -255,7 +337,7 @@ namespace Wpc_SutilBox.ViewModels
             }
             else
             {
-                DiskHealthSummary = "Correcto";
+                DiskHealthSummary = "Normal";
                 DiskHealthDetail = $"SMART correcto · {Disks.Count} {(Disks.Count == 1 ? "unidad" : "unidades")}.";
             }
 
@@ -263,6 +345,31 @@ namespace Wpc_SutilBox.ViewModels
             DiskHealthTemperatureText = diskWithTemperature == null
                 ? "Temp: No disp."
                 : $"Temp: {diskWithTemperature.Temperature} °C";
+            OnPropertyChanged(nameof(IsDiskHealthy));
+            OnPropertyChanged(nameof(DiskHealthBadgeText));
+            OnPropertyChanged(nameof(DiskHealthColor));
+            OnPropertyChanged(nameof(DiskHealthBadgeBg));
+            OnPropertyChanged(nameof(DiskHealthBadgeFg));
+        }
+
+        private void UpdateMemoryMetrics()
+        {
+            try
+            {
+                var mem = new MEMORYSTATUSEX();
+                mem.dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>();
+                if (GlobalMemoryStatusEx(ref mem) && mem.ullTotalPhys > 0)
+                {
+                    RamTotalGb = mem.ullTotalPhys / 1024.0 / 1024.0 / 1024.0;
+                    RamUsedGb = (mem.ullTotalPhys - mem.ullAvailPhys) / 1024.0 / 1024.0 / 1024.0;
+                    OnPropertyChanged(nameof(RamUsedText));
+                    OnPropertyChanged(nameof(RamTotalText));
+                    OnPropertyChanged(nameof(RamFreeText));
+                }
+            }
+            catch
+            {
+            }
         }
 
         private async Task CalculateHealthScoreAndAlertsAsync()
@@ -532,6 +639,7 @@ namespace Wpc_SutilBox.ViewModels
                         var snap = await _monitoringService.GetGlobalUsageAsync(token);
                         if (snap.CpuUsage.HasValue) CpuUsage = snap.CpuUsage.Value;
                         if (snap.RamUsage.HasValue) RamUsage = snap.RamUsage.Value;
+                        UpdateMemoryMetrics();
                         await CalculateHealthScoreAndAlertsAsync();
                         StatusMessage = $"Última actualización: {DateTime.Now:HH:mm:ss}";
                     }
@@ -554,5 +662,22 @@ namespace Wpc_SutilBox.ViewModels
             _disposed = true;
             StopLiveMonitoring();
         }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MEMORYSTATUSEX
+        {
+            public uint dwLength;
+            public uint dwMemoryLoad;
+            public ulong ullTotalPhys;
+            public ulong ullAvailPhys;
+            public ulong ullTotalPageFile;
+            public ulong ullAvailPageFile;
+            public ulong ullTotalVirtual;
+            public ulong ullAvailVirtual;
+            public ulong ullAvailExtendedVirtual;
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX lpBuffer);
     }
 }

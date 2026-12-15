@@ -12,7 +12,7 @@ public partial class DashboardOverviewView : UserControl
 
     private void DashboardRoot_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        StatusCards.Columns = ActualWidth >= 560 ? 2 : 1;
-        QuickLinksGrid.Columns = ActualWidth >= 1000 ? 4 : ActualWidth >= 560 ? 2 : 1;
+        StatusCards.Columns = ActualWidth >= 760 ? 4 : ActualWidth >= 460 ? 2 : 1;
+        QuickLinksGrid.Columns = ActualWidth >= 760 ? 4 : ActualWidth >= 460 ? 2 : 1;
     }
 }

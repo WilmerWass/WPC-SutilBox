@@ -35,6 +35,7 @@
             <core:IntToVisibilityConverter x:Key="IntToVisibilityConverter"/>
             <core:InvertedIntToVisibilityConverter x:Key="InvertedIntToVisibilityConverter"/>
             <core:StringToColorConverter x:Key="StringToColorConverter"/>
+            <core:HexToBrushConverter x:Key="HexToBrushConverter"/>
             <core:InverseBooleanConverter x:Key="InverseBooleanConverter"/>
             <core:InverseBooleanConverter x:Key="InverseBoolConverter"/>
             <core:CollectionEmptyToVisibilityConverter x:Key="CollectionEmptyToVisibilityConverter"/>
