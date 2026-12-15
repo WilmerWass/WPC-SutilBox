@@ -11,8 +11,8 @@
             <Setter Property="Foreground" Value="#EDF3FF"/>
             <Setter Property="BorderBrush" Value="#2B3855"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="14,12"/>
-            <Setter Property="Margin" Value="0,0,10,10"/>
+            <Setter Property="Padding" Value="16,14"/>
+            <Setter Property="Margin" Value="0"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="Template">
@@ -69,8 +69,8 @@
                     </TextBlock>
                 </StackPanel>
 
-                <UniformGrid x:Name="StatusCards" Columns="2" Margin="0,0,0,4">
-                    <Border Background="#171F34" BorderBrush="#2B3855" BorderThickness="1" CornerRadius="14" Padding="16" Margin="0,0,10,10">
+                <UniformGrid x:Name="StatusCards" Columns="2" Margin="0,0,0,12">
+                    <Border Background="#171F34" BorderBrush="#2B3855" BorderThickness="1" CornerRadius="14" Padding="16" Margin="0,0,6,6">
                         <StackPanel>
                             <TextBlock Text="Procesador (CPU)" FontSize="12" Foreground="#98A8C7"/>
                             <TextBlock Text="{Binding CpuUsage, StringFormat={}{0:F0}%}"
@@ -84,7 +84,7 @@
                         </StackPanel>
                     </Border>
 
-                    <Border Background="#171F34" BorderBrush="#2B3855" BorderThickness="1" CornerRadius="14" Padding="16" Margin="0,0,10,10">
+                    <Border Background="#171F34" BorderBrush="#2B3855" BorderThickness="1" CornerRadius="14" Padding="16" Margin="6,0,0,6">
                         <StackPanel>
                             <TextBlock Text="Memoria RAM" FontSize="12" Foreground="#98A8C7"/>
                             <TextBlock Text="{Binding RamUsage, StringFormat={}{0:F0}%}"
@@ -99,7 +99,7 @@
                         </StackPanel>
                     </Border>
 
-                    <Border Background="#171F34" BorderBrush="#2B3855" BorderThickness="1" CornerRadius="14" Padding="16" Margin="0,0,10,10">
+                    <Border Background="#171F34" BorderBrush="#2B3855" BorderThickness="1" CornerRadius="14" Padding="16" Margin="0,6,6,0">
                         <StackPanel>
                             <TextBlock Text="Almacenamiento del sistema" FontSize="12" Foreground="#98A8C7"/>
                             <Grid Margin="0,7,0,4">
@@ -125,7 +125,7 @@
                         </StackPanel>
                     </Border>
 
-                    <Border Background="#171F34" BorderBrush="#2B3855" BorderThickness="1" CornerRadius="14" Padding="16" Margin="0,0,10,10">
+                    <Border Background="#171F34" BorderBrush="#2B3855" BorderThickness="1" CornerRadius="14" Padding="16" Margin="6,6,0,0">
                         <StackPanel>
                             <TextBlock Text="Salud física del disco" FontSize="12" Foreground="#98A8C7"/>
                             <TextBlock Text="{Binding DiskHealthSummary}"
@@ -182,8 +182,14 @@
                     </StackPanel>
                 </Border>
 
-                <UniformGrid x:Name="QuickLinksGrid" Columns="2">
-                    <Button Style="{StaticResource QuickAccessButtonStyle}"
+                <TextBlock Text="Accesos rápidos"
+                           Margin="0,4,0,8"
+                           FontSize="14"
+                           FontWeight="SemiBold"
+                           Foreground="#EDF3FF"/>
+
+                <UniformGrid x:Name="QuickLinksGrid" Columns="2" Margin="0,0,0,0">
+                    <Button Style="{StaticResource QuickAccessButtonStyle}" Margin="0,0,6,6"
                             Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                             CommandParameter="Limpieza">
                         <Grid>
@@ -195,7 +201,7 @@
                             <TextBlock Grid.Column="1" Text="Abrir  ›" FontSize="11" Foreground="#EDF3FF" VerticalAlignment="Center"/>
                         </Grid>
                     </Button>
-                    <Button Style="{StaticResource QuickAccessButtonStyle}"
+                    <Button Style="{StaticResource QuickAccessButtonStyle}" Margin="6,0,0,6"
                             Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                             CommandParameter="InicioWindows">
                         <Grid>
@@ -207,7 +213,7 @@
                             <TextBlock Grid.Column="1" Text="Abrir  ›" FontSize="11" Foreground="#EDF3FF" VerticalAlignment="Center"/>
                         </Grid>
                     </Button>
-                    <Button Style="{StaticResource QuickAccessButtonStyle}"
+                    <Button Style="{StaticResource QuickAccessButtonStyle}" Margin="0,6,6,0"
                             Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                             CommandParameter="Rendimiento">
                         <Grid>
@@ -219,7 +225,7 @@
                             <TextBlock Grid.Column="1" Text="Abrir  ›" FontSize="11" Foreground="#EDF3FF" VerticalAlignment="Center"/>
                         </Grid>
                     </Button>
-                    <Button Style="{StaticResource QuickAccessButtonStyle}"
+                    <Button Style="{StaticResource QuickAccessButtonStyle}" Margin="6,6,0,0"
                             Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                             CommandParameter="Escaneo">
                         <Grid>

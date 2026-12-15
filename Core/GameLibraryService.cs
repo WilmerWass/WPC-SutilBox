@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -81,10 +82,20 @@ public sealed class GameLibraryService : IGameLibraryService
     private static IEnumerable<string> GetSteamLibraries()
     {
         var roots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var steamPath = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string;
-        if (!string.IsNullOrWhiteSpace(steamPath)) roots.Add(steamPath.Replace('/', '\\'));
-        var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
-        if (!string.IsNullOrWhiteSpace(programFiles)) roots.Add(Path.Combine(programFiles, "Steam"));
+        try
+        {
+            var steamPath = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string;
+            if (!string.IsNullOrWhiteSpace(steamPath)) roots.Add(steamPath.Replace('/', '\\'));
+        }
+        catch (SecurityException) { }
+        catch (UnauthorizedAccessException) { }
+        try
+        {
+            var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+            if (!string.IsNullOrWhiteSpace(programFiles)) roots.Add(Path.Combine(programFiles, "Steam"));
+        }
+        catch (SecurityException) { }
+        catch (UnauthorizedAccessException) { }
         foreach (var root in roots.ToArray())
         {
             yield return root;

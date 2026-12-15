@@ -228,7 +228,8 @@ public class WpfUiAndBindingTests
                     .ToArray();
                 Assert.Contains("Resumen de tu equipo", dashboardLabels);
                 Assert.Contains(dashboardLabels, label =>
-                    label.StartsWith("Atención recomendada", StringComparison.Ordinal));
+                    label.StartsWith("Atención recomendada", StringComparison.Ordinal)
+                    || label.StartsWith("Todo en orden", StringComparison.Ordinal));
                 Assert.Contains("Limpieza rápida", dashboardLabels);
                 Assert.Contains("Programas de inicio", dashboardLabels);
                 Assert.DoesNotContain("🔬 Salud de tu PC", dashboardLabels);

@@ -16,48 +16,38 @@
         <core:BooleanToStringConverter x:Key="IsForegroundToTypeConverter"/>
     </UserControl.Resources>
     
-    <Grid Style="{StaticResource AnimatedViewStyle}" Margin="20">
+    <Grid Style="{StaticResource AnimatedViewStyle}" Margin="0">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <TextBlock Grid.Row="0" Text="Rendimiento y Procesos" Style="{StaticResource HeaderTextStyle}"/>
+        <StackPanel Grid.Row="0" Margin="0,0,0,14">
+            <TextBlock Text="MONITORIZACIÓN Y CONTROL"
+                       FontSize="10"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource InfoBrush}"/>
+            <TextBlock Text="Rendimiento"
+                       Style="{StaticResource HeaderTextStyle}"
+                       FontSize="27"
+                       Margin="0,3,0,2"/>
+            <TextBlock Text="Identifica qué consume recursos y administra procesos con seguridad."
+                       Style="{StaticResource SubHeaderTextStyle}"
+                       FontSize="12"/>
+        </StackPanel>
 
         <!-- Dashboard Moderno de Métricas -->
-        <UniformGrid Grid.Row="1" Columns="3" Margin="0,0,0,20">
+        <UniformGrid Grid.Row="1" Columns="4" Margin="0,0,0,16">
             <!-- CPU -->
-            <Border Style="{StaticResource AnimatedCardStyle}" Margin="5">
+            <Border Style="{StaticResource MetricCardStyle}" Margin="0,0,8,0">
                 <StackPanel>
-                    <TextBlock Text="Procesador (CPU)" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,10"/>
-                    <TextBlock Text="{Binding CpuUsage, Mode=OneWay, StringFormat={}{0:F0}%}" Foreground="White" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center"/>
-                    <TextBlock Text="Uso actual" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="10" HorizontalAlignment="Center"/>
-                    <ProgressBar Value="{Binding CpuUsage}" Maximum="100" Height="8" Margin="12,10,12,0" ToolTip="Uso total del procesador"/>
-                    <TextBlock Text="{Binding ThermalAlert}" Foreground="#EF4444" FontSize="10" Margin="0,8,0,0" TextAlignment="Center" TextWrapping="Wrap"
-                               Visibility="{Binding ThermalAlert, Converter={StaticResource StringNotEmptyToVisibilityConverter}}"/>
-                </StackPanel>
-            </Border>
-
-            <!-- RAM -->
-            <Border Style="{StaticResource AnimatedCardStyle}" Margin="5">
-                <StackPanel>
-                    <TextBlock Text="Memoria (RAM)" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,10"/>
-                    <TextBlock Text="{Binding RamUsage, Mode=OneWay, StringFormat={}{0:0}%}" Foreground="White" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center"/>
-                    <TextBlock Text="En uso" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="10" HorizontalAlignment="Center"/>
-                    <ProgressBar Value="{Binding RamUsage}" Maximum="100" Height="8" Margin="12,10,12,0" ToolTip="Memoria física en uso"/>
-                </StackPanel>
-            </Border>
-
-            <!-- CPU Cores (Mini View) -->
-            <Border Style="{StaticResource AnimatedCardStyle}" Margin="5">
-                <StackPanel>
-                    <TextBlock Text="Uso por Núcleos" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,15"/>
-                    <ItemsControl ItemsSource="{Binding CpuPerCore}">
+                    <TextBlock Text="Procesador (CPU)" Foreground="{DynamicResource TextMutedBrush}" FontSize="12" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding CpuUsage, Mode=OneWay, StringFormat={}{0:F0}%}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="24" FontWeight="Bold" Margin="0,5,0,4"/>
+                    <ProgressBar Value="{Binding CpuUsage, Mode=OneWay}" Maximum="100" Height="6" Foreground="{DynamicResource PrimaryBrush}" Background="{DynamicResource SurfaceBrush}" ToolTip="Uso total del procesador"/>
+                    <ItemsControl ItemsSource="{Binding CpuPerCore}" Margin="0,8,0,0">
                         <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <UniformGrid Columns="2"/>
-                            </ItemsPanelTemplate>
+                            <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
@@ -67,35 +57,43 @@
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="{Binding Index, StringFormat={}C{0}}" FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center"/>
-                                    <ProgressBar Grid.Column="1" Value="{Binding Usage}" Maximum="100" Height="7" Margin="8,0" VerticalAlignment="Center" Foreground="{DynamicResource PrimaryBrush}"/>
-                                    <TextBlock Grid.Column="2" Text="{Binding Usage, StringFormat={}{0:F0}%}" FontSize="10" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding Index, StringFormat={}N{0}}" FontSize="9" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
+                                    <ProgressBar Grid.Column="1" Value="{Binding Usage}" Maximum="100" Height="4" Margin="5,0" Foreground="{DynamicResource InfoBrush}" Background="{DynamicResource SurfaceBrush}" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding Usage, StringFormat={}{0:F0}%}" FontSize="9" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                                 </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    <TextBlock Text="{Binding ThermalAlert}" Foreground="{DynamicResource DangerBrush}" FontSize="10" Margin="0,8,0,0" TextWrapping="Wrap"
+                               Visibility="{Binding ThermalAlert, Converter={StaticResource StringNotEmptyToVisibilityConverter}}"/>
+                </StackPanel>
+            </Border>
+
+            <!-- RAM -->
+            <Border Style="{StaticResource MetricCardStyle}" Margin="4,0">
+                <StackPanel>
+                    <TextBlock Text="Memoria RAM" Foreground="{DynamicResource TextMutedBrush}" FontSize="12" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding RamUsage, Mode=OneWay, StringFormat={}{0:F0}%}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="24" FontWeight="Bold" Margin="0,5,0,4"/>
+                    <ProgressBar Value="{Binding RamUsage, Mode=OneWay}" Maximum="100" Height="6" Foreground="{DynamicResource SuccessBrush}" Background="{DynamicResource SurfaceBrush}" ToolTip="Memoria física en uso"/>
+                    <TextBlock Text="Uso de memoria monitorizado" Foreground="{DynamicResource TextMutedBrush}" FontSize="10" Margin="0,8,0,0"/>
                 </StackPanel>
             </Border>
 
             <!-- Red -->
-            <Border Style="{StaticResource AnimatedCardStyle}" Margin="5">
-                <StackPanel HorizontalAlignment="Center">
-                    <TextBlock Text="Red · descarga" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,10"/>
-                    <Grid>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="{Binding NetRecvMbps, StringFormat={}{0:F1}}" Foreground="White" FontSize="20" FontWeight="Bold" HorizontalAlignment="Center"/>
-                            <TextBlock Text="Mbps" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="10" HorizontalAlignment="Center"/>
-                        </StackPanel>
-                    </Grid>
-                    <TextBlock Text="Recibido ahora" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="10" Margin="0,8,0,0" HorizontalAlignment="Center"/>
+            <Border Style="{StaticResource MetricCardStyle}" Margin="4,0">
+                <StackPanel>
+                    <TextBlock Text="Red · descarga" Foreground="{DynamicResource TextMutedBrush}" FontSize="12" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding NetRecvMbps, StringFormat={}{0:F1}}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="24" FontWeight="Bold" Margin="0,5,0,4"/>
+                    <TextBlock Text="Mbps" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11"/>
+                    <TextBlock Text="Tráfico recibido ahora" Foreground="{DynamicResource TextMutedBrush}" FontSize="10" Margin="0,8,0,0"/>
                 </StackPanel>
             </Border>
 
             <!-- Disco -->
-            <Border Style="{StaticResource AnimatedCardStyle}" Margin="5">
+            <Border Style="{StaticResource MetricCardStyle}" Margin="8,0,0,0">
                 <StackPanel>
-                    <TextBlock Text="Actividad del disco" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,10"/>
-                    <Grid Margin="12,4,12,0">
+                    <TextBlock Text="Actividad de disco" Foreground="{DynamicResource TextMutedBrush}" FontSize="12" FontWeight="SemiBold"/>
+                    <Grid Margin="0,8,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
@@ -104,11 +102,12 @@
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-                        <TextBlock Text="Lectura" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Column="1" Text="{Binding DiskReadMiBPerSec, StringFormat={}{0:F1} MiB/s}" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" HorizontalAlignment="Right"/>
-                        <TextBlock Grid.Row="1" Text="Escritura" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" Margin="0,10,0,0"/>
-                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding DiskWriteMiBPerSec, StringFormat={}{0:F1} MiB/s}" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" HorizontalAlignment="Right" Margin="0,10,0,0"/>
+                        <TextBlock Text="Lectura" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Text="{Binding DiskReadMiBPerSec, StringFormat={}{0:F1} MiB/s}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                        <TextBlock Grid.Row="1" Text="Escritura" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,10,0,0"/>
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding DiskWriteMiBPerSec, StringFormat={}{0:F1} MiB/s}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" HorizontalAlignment="Right" Margin="0,10,0,0"/>
                     </Grid>
+                    <TextBlock Text="Transferencia actual" Foreground="{DynamicResource TextMutedBrush}" FontSize="10" Margin="0,8,0,0"/>
                 </StackPanel>
             </Border>
         </UniformGrid>
@@ -116,15 +115,23 @@
         <TabControl Grid.Row="2" Background="Transparent" BorderThickness="0">
             <!-- Procesos -->
             <TabItem Header="Procesos Activos">
-                <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="0,12,12,12" Padding="15">
+                <Border Style="{StaticResource CardStyle}" CornerRadius="0,12,12,12">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
-                        
-                            <!-- Barra de búsqueda y botón actualizar -->
-                        <Grid Grid.Row="0" Margin="0,0,0,10">
+
+                        <TextBlock Grid.Row="0"
+                                   Text="Revisa nombre, ruta, CPU y memoria antes de cerrar una aplicación. Los procesos esenciales están protegidos."
+                                   Foreground="{DynamicResource TextMutedBrush}"
+                                   FontSize="11"
+                                   TextWrapping="Wrap"
+                                   Margin="0,0,0,10"/>
+
+                        <!-- Barra de búsqueda y botón actualizar -->
+                        <Grid Grid.Row="1" Margin="0,0,0,10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -133,8 +140,8 @@
                             
                             <!-- Cuadro de búsqueda -->
                             <Border Grid.Column="0" 
-                                    Background="{DynamicResource WindowBackgroundBrush}" 
-                                    BorderBrush="{DynamicResource SecondaryTextBrush}" 
+                                    Background="{DynamicResource SurfaceElevatedBrush}"
+                                    BorderBrush="{DynamicResource BorderBrush}"
                                     BorderThickness="1" 
                                     CornerRadius="6"
                                     Padding="10,8">
@@ -254,9 +261,9 @@
                                     Style="{StaticResource SecondaryButtonStyle}" 
                                     Padding="15,8"/>
                         </Grid>
-                        <DataGrid Grid.Row="1" ItemsSource="{Binding Source={StaticResource GroupedProcesses}}" AutoGenerateColumns="False" 
+                        <DataGrid Grid.Row="2" ItemsSource="{Binding Source={StaticResource GroupedProcesses}}" AutoGenerateColumns="False"
                                   Background="Transparent" Foreground="{DynamicResource TextBrush}" BorderThickness="0" 
-                                  CanUserAddRows="False" SelectionMode="Single"
+                                  CanUserAddRows="False" SelectionMode="Single" RowHeight="44"
                                   VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Recycling">
                             <DataGrid.GroupStyle>
                                 <GroupStyle>
@@ -285,8 +292,43 @@
                             </DataGrid.GroupStyle>
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="PID" Binding="{Binding Pid}" Width="70"/>
-                                <DataGridTextColumn Header="Proceso" Binding="{Binding Name}" Width="260"/>
-                                <DataGridTextColumn Header="CPU" Binding="{Binding CpuUsagePercent, StringFormat={}{0:F1}%}" Width="85"/>
+                                <DataGridTemplateColumn Header="Proceso" Width="260">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="{Binding Path, TargetNullValue='Ruta no disponible', FallbackValue='Ruta no disponible'}"
+                                                           FontSize="10"
+                                                           Foreground="{DynamicResource TextMutedBrush}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           ToolTip="{Binding Path}"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="CPU" Width="85">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="30"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <ProgressBar Value="{Binding CpuUsagePercent, Mode=OneWay}" Maximum="100" Height="5"
+                                                             Foreground="{DynamicResource PrimaryBrush}"
+                                                             Background="{DynamicResource SurfaceBrush}"
+                                                             VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Column="1"
+                                                           Text="{Binding CpuUsagePercent, StringFormat={}{0:F1}%}"
+                                                           FontSize="10"
+                                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                                           TextAlignment="Right"
+                                                           VerticalAlignment="Center"
+                                                           Margin="4,0,0,0"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
                                 <DataGridTextColumn Header="Memoria" Binding="{Binding WorkingSetMb, StringFormat={}{0:F1} MB}" Width="120"/>
                                 <DataGridTemplateColumn Header="Acción" Width="115">
                                     <DataGridTemplateColumn.CellTemplate>
@@ -305,6 +347,57 @@
                             </DataGrid.Columns>
                         </DataGrid>
                     </Grid>
+                </Border>
+            </TabItem>
+
+            <!-- Uso por núcleo -->
+            <TabItem Header="CPU por núcleo">
+                <Border Style="{StaticResource CardStyle}" CornerRadius="0,12,12,12">
+                    <StackPanel>
+                        <TextBlock Text="Uso por procesador lógico"
+                                   FontSize="14"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        <TextBlock Text="Las barras muestran la carga actual de cada núcleo."
+                                   FontSize="11"
+                                   Foreground="{DynamicResource TextMutedBrush}"
+                                   Margin="0,3,0,14"/>
+                        <ItemsControl ItemsSource="{Binding CpuPerCore}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="2"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="6,7">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Index, StringFormat={}N{0}}"
+                                                   FontSize="11"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                                   VerticalAlignment="Center"/>
+                                        <ProgressBar Grid.Column="1"
+                                                     Value="{Binding Usage, Mode=OneWay}"
+                                                     Maximum="100"
+                                                     Height="7"
+                                                     Margin="12,0"
+                                                     Foreground="{DynamicResource InfoBrush}"
+                                                     Background="{DynamicResource SurfaceBrush}"
+                                                     VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="2"
+                                                   Text="{Binding Usage, StringFormat={}{0:F0}%}"
+                                                   FontSize="11"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                                   VerticalAlignment="Center"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
                 </Border>
             </TabItem>
 
