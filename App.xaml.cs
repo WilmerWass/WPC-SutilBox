@@ -81,6 +81,7 @@ namespace Wpc_SutilBox
             services.AddSingleton<ISettingsService, SettingsService>();
             services.AddSingleton<ILogService, FileLogService>();
             services.AddSingleton<ISystemInfoService, SystemInfoService>();
+            services.AddSingleton<IHardwareInventoryService, HardwareInventoryService>();
             services.AddSingleton<ISystemMaintenanceService, SystemMaintenanceService>();
             services.AddSingleton<IDialogService, DialogService>();
             services.AddSingleton<IStartupService, StartupService>();

@@ -31,6 +31,7 @@ namespace Wpc_SutilBox.ViewModels
         private readonly IDriverService        _driverService;
         private readonly IMonitoringService    _monitoringService;
         private readonly ITemperatureMonitorService _temperatureMonitorService;
+        private readonly IHardwareInventoryService? _hardwareInventoryService;
 
         // ─── Caché ligera (TTL = 5 min) ──────────────────────────────────────────
         private const int CacheTtlMinutes = 5;
@@ -46,6 +47,7 @@ namespace Wpc_SutilBox.ViewModels
         private double _ramUsage;
         private double? _cpuTempC;
         private SystemInfo? _systemInfo;
+        private HardwareInventory? _inventory;
         private bool _disposed;
         private CancellationTokenSource? _liveCts;
 
@@ -90,8 +92,64 @@ namespace Wpc_SutilBox.ViewModels
         public SystemInfo? SystemInfo
         {
             get => _systemInfo;
-            private set => SetProperty(ref _systemInfo, value);
+            private set
+            {
+                if (!SetProperty(ref _systemInfo, value)) return;
+                OnPropertyChanged(nameof(MachineName));
+                OnPropertyChanged(nameof(SummaryTitle));
+                OnPropertyChanged(nameof(ProcessorName));
+                OnPropertyChanged(nameof(ProcessorDetail));
+                OnPropertyChanged(nameof(RamSummary));
+                OnPropertyChanged(nameof(GpuName));
+                OnPropertyChanged(nameof(GpuDetailLine));
+                OnPropertyChanged(nameof(BiosDetail));
+                OnPropertyChanged(nameof(StorageSummary));
+                OnPropertyChanged(nameof(RamDetailInstalled));
+            }
         }
+
+        public HardwareInventory? Inventory
+        {
+            get => _inventory;
+            private set
+            {
+                if (!SetProperty(ref _inventory, value)) return;
+                OnPropertyChanged(nameof(SummaryTitle));
+                OnPropertyChanged(nameof(SummaryDetail));
+                OnPropertyChanged(nameof(ProcessorName));
+                OnPropertyChanged(nameof(ProcessorDetail));
+                OnPropertyChanged(nameof(RamSummary));
+                OnPropertyChanged(nameof(GpuName));
+                OnPropertyChanged(nameof(GpuDriverVersion));
+                OnPropertyChanged(nameof(ScreenDetail));
+                OnPropertyChanged(nameof(BoardDetail));
+                OnPropertyChanged(nameof(BiosDetail));
+                OnPropertyChanged(nameof(StorageSummary));
+                OnPropertyChanged(nameof(RamDetailInstalled));
+                OnPropertyChanged(nameof(RamDetailTypeSpeed));
+                OnPropertyChanged(nameof(RamDetailSlots));
+                OnPropertyChanged(nameof(GpuDetailLine));
+            }
+        }
+
+        public string MachineName => Inventory?.MachineModel is { Length: > 0 } model ? model : SystemInfo?.MachineName ?? "Equipo";
+        public string OsFriendlyName => Environment.OSVersion.Version.Build >= 22000 ? "Windows 11" : "Windows 10";
+        public string SummaryTitle => $"{MachineName} · {OsFriendlyName}";
+        public string SummaryDetail => $"{Inventory?.FormFactor ?? "Equipo"} · {Inventory?.FirmwareDetail ?? "x64"}";
+        public string ProcessorName => Inventory?.CpuName is { Length: > 0 } and not "No disponible" ? Inventory.CpuName : SystemInfo?.Processor ?? "No disponible";
+        public string ProcessorDetail => Inventory?.CpuDetail ?? "Detalle no disponible";
+        public string RamSummary => Inventory?.RamInstalled is { Length: > 0 } and not "No disponible" ? $"{Inventory.RamInstalled} {Inventory.RamTypeSpeed}" : SystemInfo?.TotalRam ?? "No disponible";
+        public string GpuName => Inventory?.GpuName ?? SystemInfo?.Gpu ?? "No disponible";
+        public string GpuDriverVersion => Inventory?.GpuDriverVersion ?? "No disponible";
+        public string GpuDetailLine => $"{GpuName} · Controlador {GpuDriverVersion}";
+        public string ScreenDetail => Inventory?.Screen ?? "No disponible";
+        public string BoardDetail => Inventory?.Board ?? "No disponible";
+        public string BiosDetail => Inventory?.Bios ?? SystemInfo?.BiosVersion ?? "No disponible";
+        public string StorageSummary => Inventory?.StorageSummary ?? SystemInfo?.SystemDisk ?? "No disponible";
+        public string RamDetailInstalled => Inventory?.RamInstalled ?? SystemInfo?.TotalRam ?? "No disponible";
+        public string RamDetailTypeSpeed => Inventory?.RamTypeSpeed ?? "No disponible";
+        public string RamDetailSlots => Inventory?.RamSlots ?? "No disponible";
+        public string CpuDetailLine => $"{ProcessorName} ({ProcessorDetail})";
 
         // ─── Colecciones para binding ─────────────────────────────────────────────
 
@@ -111,6 +169,8 @@ namespace Wpc_SutilBox.ViewModels
 
         /// <summary>Recarga solo la lista de procesos.</summary>
         public ICommand RefreshProcessesCommand { get; }
+        public ICommand CopySpecsCommand { get; }
+        public ICommand OpenGpuDriverPageCommand { get; }
 
         // ─── Constructor ──────────────────────────────────────────────────────────
 
@@ -119,7 +179,8 @@ namespace Wpc_SutilBox.ViewModels
             IDiskHealthService diskHealthService,
             IDriverService driverService,
             IMonitoringService monitoringService,
-            ITemperatureMonitorService temperatureMonitorService
+            ITemperatureMonitorService temperatureMonitorService,
+            IHardwareInventoryService? hardwareInventoryService = null
             )
         {
             _systemInfoService = systemInfoService ?? throw new ArgumentNullException(nameof(systemInfoService));
@@ -127,10 +188,13 @@ namespace Wpc_SutilBox.ViewModels
             _driverService     = driverService     ?? throw new ArgumentNullException(nameof(driverService));
             _monitoringService = monitoringService ?? throw new ArgumentNullException(nameof(monitoringService));
             _temperatureMonitorService = temperatureMonitorService ?? throw new ArgumentNullException(nameof(temperatureMonitorService));
+            _hardwareInventoryService = hardwareInventoryService;
 
 
             RefreshCommand          = new AsyncRelayCommand(_ => LoadDataAsync(forceRefresh: true));
             RefreshProcessesCommand = new AsyncRelayCommand(_ => LoadProcessesAsync());
+            CopySpecsCommand = new RelayCommand(_ => CopySpecs());
+            OpenGpuDriverPageCommand = new RelayCommand(_ => OpenGpuDriverPage());
         }
 
         // ─── Ciclo de vida ─────────────────────────────────────────────────────────
@@ -197,6 +261,12 @@ namespace Wpc_SutilBox.ViewModels
                     _cachedDiskHealth   = dhTask.Result;
                     _cachedDriverIssues = drTask.Result;
                     _lastWmiRefresh     = DateTime.Now;
+                }
+
+                if (_hardwareInventoryService != null)
+                {
+                    try { Inventory = await _hardwareInventoryService.GetAsync(); }
+                    catch (Exception ex) { Debug.WriteLine($"[PcReviewViewModel] Inventario hardware: {ex.Message}"); }
                 }
 
                 // ── Aplicar a colecciones ────────────────────────────────────────
@@ -296,6 +366,41 @@ namespace Wpc_SutilBox.ViewModels
             "System", "Idle", "Registry", "smss", "csrss", "wininit", "winlogon",
             "services", "lsass", "svchost", "dwm", "fontdrvhost", "NisSrv"
         };
+
+        private void CopySpecs()
+        {
+            var text = $"{SummaryTitle} | {ProcessorName} | {RamSummary} | {GpuName} | {OsFriendlyName}";
+            try
+            {
+                System.Windows.Clipboard.SetText(text);
+                StatusMessage = "Ficha técnica copiada al portapapeles.";
+            }
+            catch (Exception ex)
+            {
+                StatusMessage = $"No se pudo copiar la ficha: {ex.Message}";
+            }
+        }
+
+        private void OpenGpuDriverPage()
+        {
+            var name = GpuName.ToLowerInvariant();
+            var url = name.Contains("nvidia")
+                ? "https://www.nvidia.com/es-es/drivers/"
+                : name.Contains("amd") || name.Contains("radeon")
+                    ? "https://www.amd.com/es/support/download/drivers.html"
+                    : name.Contains("intel")
+                        ? "https://www.intel.com/content/www/us/en/download-center/home.html"
+                        : "https://support.microsoft.com/windows";
+            try
+            {
+                Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
+                StatusMessage = "Abriendo la página oficial de controladores del fabricante…";
+            }
+            catch (Exception ex)
+            {
+                StatusMessage = $"No se pudo abrir la página oficial: {ex.Message}";
+            }
+        }
 
         // ─── IDisposable ──────────────────────────────────────────────────────────
 
