@@ -285,6 +285,7 @@
             <TabItem Header="Batería">
                 <views:BatteryView DataContext="{Binding BatteryViewModel}"/>
             </TabItem>
+
         </TabControl>
     </Grid>
 </UserControl>

@@ -157,6 +157,27 @@ public class WpfUiAndBindingTests
 
                 AssertTabHeaders<PcCenterView>(content, mainVm, AppSection.RevisarPC,
                     "Resumen", "CPU", "RAM", "Tarjeta gráfica", "Pantalla", "Placa y BIOS", "Batería");
+                AssertTabHeaders<GamesView>(content, mainVm, AppSection.ZonaGamer,
+                    "Compatibilidad", "Biblioteca", "Rendimiento", "Optimización", "Recomendaciones");
+                var gamesView = FindVisualChild<GamesView>(content);
+                Assert.NotNull(gamesView);
+                var gamerLabels = FindVisualChildren<TextBlock>(gamesView!)
+                    .Select(textBlock => textBlock.Text)
+                    .ToArray();
+                Assert.Contains("Juegos populares · Sin evaluación disponible", gamerLabels);
+                Assert.Contains("Valorant", gamerLabels);
+                Assert.Contains("Sin evaluar", gamerLabels);
+
+                mainVm.CurrentSection = AppSection.Configuracion;
+                content.UpdateLayout();
+                PumpDispatcher();
+                var settingsView = FindVisualChild<SettingsView>(content);
+                Assert.NotNull(settingsView);
+                var settingsLabels = FindVisualChildren<TextBlock>(settingsView!)
+                    .Select(textBlock => textBlock.Text)
+                    .ToArray();
+                Assert.Contains("Interfaz y experiencia", settingsLabels);
+                Assert.Contains("Módulos y barra lateral", settingsLabels);
                 AssertTabHeaders<DiskHealthView>(content, mainVm, AppSection.SaludDiscos,
                     "Discos y espacio", "Unidades USB", "Explorador", "Limpieza segura", "Archivos duplicados");
                 AssertTabHeaders<ConnectionsCenterView>(content, mainVm, AppSection.Periféricos, "Periféricos", "USB", "Red");
@@ -165,8 +186,17 @@ public class WpfUiAndBindingTests
                 AssertTabHeaders<ApplicationsCenterView>(content, mainVm, AppSection.Desinstalador,
                     "Instaladas", "Actualizaciones", "Inicio de Windows", "Bloatware potencial");
                 AssertTabHeaders<MaintenanceCenterView>(content, mainVm, AppSection.Escaneo,
-                    "Escáner inteligente", "Reparación y diagnóstico", "Seguridad de Windows", "Privacidad", "Optimizaciones",
-                    "Compatibilidad Windows 11", "Puntos de restauración", "Backup para formatear", "Post-formateo", "Mantenimiento avanzado");
+                    "Reparación y diagnóstico", "Seguridad y respaldo");
+                var maintenanceCenter = FindVisualChild<MaintenanceCenterView>(content);
+                Assert.NotNull(maintenanceCenter);
+                var repairTabs = maintenanceCenter!.FindName("RepairTabs") as System.Windows.Controls.TabControl;
+                var securityTabs = maintenanceCenter.FindName("SecurityTabs") as System.Windows.Controls.TabControl;
+                Assert.NotNull(repairTabs);
+                Assert.NotNull(securityTabs);
+                Assert.Equal(new[] { "Escáner inteligente", "Reparación y diagnóstico", "Compatibilidad Windows 11", "Optimizaciones", "Mantenimiento avanzado" },
+                    repairTabs!.Items.OfType<TabItem>().Select(item => item.Header?.ToString()));
+                Assert.Equal(new[] { "Seguridad de Windows", "Privacidad", "Puntos de restauración", "Backup para formatear", "Post-formateo" },
+                    securityTabs!.Items.OfType<TabItem>().Select(item => item.Header?.ToString()));
                 AssertTabHeaders<ControlCenterView>(content, mainVm, AppSection.Herramientas,
                     "Historial y deshacer", "Informes y logs", "Herramientas internas", "Acerca de");
 

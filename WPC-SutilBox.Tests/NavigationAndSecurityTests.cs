@@ -457,6 +457,8 @@ public class NavigationAndSecurityTests
             return Task.FromResult(true);
         }
         public Task<bool> KillProcessAsync(int pid) => Task.FromResult(false);
+        public Task<bool> SuspendProcessAsync(int pid) => Task.FromResult(false);
+        public Task<bool> ResumeProcessAsync(int pid) => Task.FromResult(false);
         public Task<ProcessImpactStats> ComputeImpactAsync() => Task.FromResult(new ProcessImpactStats());
         public Task<int> ReduceBackgroundProcessesAsync(ProcessPriorityClass targetPriority) => Task.FromResult(0);
         public Task OptimizeRamAsync() => Task.CompletedTask;

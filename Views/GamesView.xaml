@@ -5,51 +5,226 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              mc:Ignorable="d" d:DesignHeight="600" d:DesignWidth="900">
     <Grid Style="{StaticResource AnimatedViewStyle}">
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="24">
-                <TextBlock Text="Zona Gamer" Style="{StaticResource HeaderTextStyle}" Margin="0,0,0,6"/>
-                <TextBlock Text="Biblioteca local verificada. La detección no inicia sesión ni modifica juegos."
-                           Style="{StaticResource SubHeaderTextStyle}" Margin="0,0,0,18"/>
-                <DockPanel Margin="0,0,0,14">
-                    <Button Content="Buscar instalaciones" Command="{Binding RefreshCommand}"
-                            Style="{StaticResource PrimaryButtonStyle}" DockPanel.Dock="Right" Padding="14,8"/>
-                    <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                             MinWidth="220" Height="36" Margin="0,0,12,0" VerticalContentAlignment="Center"
-                             ToolTip="Buscar por juego o plataforma"/>
-                </DockPanel>
-                <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="10" Padding="16" Margin="0,0,0,14">
-                    <TextBlock Text="{Binding Status}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
-                </Border>
-                <ItemsControl ItemsSource="{Binding FilteredGames}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="10" Padding="16" Margin="0,0,0,10">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                        <TextBlock Text="{Binding Platform}" Margin="0,4,0,0"
-                                                   Foreground="{DynamicResource PrimaryBrush}"/>
-                                        <TextBlock Text="{Binding InstallPath}" Margin="0,6,12,0"
-                                                   Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
-                                        <TextBlock Text="{Binding DetectionStatus}" Margin="0,4,0,0"
-                                                   Foreground="{DynamicResource TextSecondaryBrush}"/>
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
-                                        <TextBlock Text="Monitoreo de sesión: no disponible"
-                                                   Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
-                                        <TextBlock Text="FPS, GPU y temperaturas: sin lector fiable"
-                                                   Foreground="{DynamicResource TextMutedBrush}" Margin="0,5,0,0" TextWrapping="Wrap"/>
-                                    </StackPanel>
-                                </Grid>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="0,0,8,16">
+                <Grid Margin="0,0,0,14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="EXPERIENCIA GAMING" FontSize="10" FontWeight="SemiBold"
+                                   Foreground="#43D6E6" Margin="0,0,0,4"/>
+                        <TextBlock Text="Zona Gamer" FontSize="27" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        <TextBlock Text="Compatibilidad de juegos, biblioteca, rendimiento y recomendaciones."
+                                   Style="{StaticResource SubHeaderTextStyle}" Margin="0,4,0,0"/>
+                    </StackPanel>
+                    <Border Grid.Column="1" Background="#173B35" BorderBrush="#245B4D" BorderThickness="1"
+                            CornerRadius="10" Padding="11,7" VerticalAlignment="Top">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="7" Height="7" Fill="#42D5A2" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="Módulo activado" Foreground="#42D5A2" FontSize="11" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <TabControl x:Name="GameTabs" Margin="0,4,0,0">
+                    <TabItem Header="Compatibilidad">
+                        <StackPanel Margin="0,6,0,0">
+                            <Border Style="{StaticResource CardStyle}" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock Text="¿Tu PC puede ejecutar un juego?" FontSize="14" FontWeight="Bold"
+                                               Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <DockPanel Margin="0,10,0,8">
+                                        <Button Content="Comprobar" IsEnabled="False" DockPanel.Dock="Right"
+                                                Style="{StaticResource PrimaryButtonStyle}" Padding="14,8" Margin="10,0,0,0"
+                                                ToolTip="Se necesita un catálogo verificado de requisitos"/>
+                                        <TextBox Text="Catálogo de requisitos no disponible" IsReadOnly="True"
+                                                 Height="36" VerticalContentAlignment="Center"/>
+                                    </DockPanel>
+                                    <TextBlock Text="Para evitar resultados engañosos, no se muestran estados de compatibilidad hasta contar con requisitos verificados por juego."
+                                               Foreground="{DynamicResource TextMutedBrush}" FontSize="11" TextWrapping="Wrap"/>
+                                </StackPanel>
                             </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+
+                            <TextBlock Text="Juegos populares · Sin evaluación disponible" FontSize="13" FontWeight="Bold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8"/>
+                            <UniformGrid Columns="2">
+                                <Border Style="{StaticResource CardStyle}" Margin="0,0,8,8">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="Valorant" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                            <TextBlock Text="FPS competitivo" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,3,0,0"/>
+                                        </StackPanel>
+                                        <Border Grid.Column="1" Background="{DynamicResource SurfaceHoverBrush}" CornerRadius="8" Padding="8,4" VerticalAlignment="Top">
+                                            <TextBlock Text="Sin evaluar" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                                <Border Style="{StaticResource CardStyle}" Margin="0,0,0,8">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="GTA V" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                            <TextBlock Text="Acción / Mundo abierto" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,3,0,0"/>
+                                        </StackPanel>
+                                        <Border Grid.Column="1" Background="{DynamicResource SurfaceHoverBrush}" CornerRadius="8" Padding="8,4" VerticalAlignment="Top">
+                                            <TextBlock Text="Sin evaluar" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                                <Border Style="{StaticResource CardStyle}" Margin="0,0,8,0">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="Fortnite" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                            <TextBlock Text="Battle Royale" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,3,0,0"/>
+                                        </StackPanel>
+                                        <Border Grid.Column="1" Background="{DynamicResource SurfaceHoverBrush}" CornerRadius="8" Padding="8,4" VerticalAlignment="Top">
+                                            <TextBlock Text="Sin evaluar" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                                <Border Style="{StaticResource CardStyle}" Margin="0,0,0,0">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="Call of Duty" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                            <TextBlock Text="Shooter AAA exigente" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,3,0,0"/>
+                                        </StackPanel>
+                                        <Border Grid.Column="1" Background="{DynamicResource SurfaceHoverBrush}" CornerRadius="8" Padding="8,4" VerticalAlignment="Top">
+                                            <TextBlock Text="Sin evaluar" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                            </UniformGrid>
+                            <TextBlock Text="Estos juegos son ejemplos de la interfaz; no representan instalaciones detectadas en este equipo."
+                                       FontSize="10" Foreground="{DynamicResource TextMutedBrush}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </TabItem>
+
+                    <TabItem Header="Biblioteca">
+                        <StackPanel Margin="0,6,0,0">
+                            <DockPanel Margin="0,0,0,12">
+                                <Button Content="Buscar instalaciones" Command="{Binding RefreshCommand}"
+                                        Style="{StaticResource PrimaryButtonStyle}" DockPanel.Dock="Right" Padding="14,8"/>
+                                <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                                         MinWidth="220" Height="36" Margin="0,0,12,0" VerticalContentAlignment="Center"
+                                         ToolTip="Buscar por juego o plataforma"/>
+                            </DockPanel>
+                            <Border Style="{StaticResource CardStyle}" Margin="0,0,0,12">
+                                <TextBlock Text="{Binding Status}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                            </Border>
+                            <ItemsControl ItemsSource="{Binding FilteredGames}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource CardStyle}" Margin="0,0,0,10">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="230"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                                    <TextBlock Text="{Binding Platform}" Margin="0,4,0,0"
+                                                               Foreground="{DynamicResource PrimaryBrush}"/>
+                                                    <TextBlock Text="{Binding InstallPath}" Margin="0,6,12,0"
+                                                               Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
+                                                    <TextBlock Text="{Binding DetectionStatus}" Margin="0,4,0,0"
+                                                               Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,0,0">
+                                                    <TextBlock Text="Monitoreo de sesión: no disponible"
+                                                               Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
+                                                    <TextBlock Text="FPS, GPU y temperaturas: sin lector fiable"
+                                                               Foreground="{DynamicResource TextMutedBrush}" Margin="0,5,0,0" TextWrapping="Wrap"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </TabItem>
+
+                    <TabItem Header="Rendimiento">
+                        <StackPanel Margin="0,6,0,0">
+                            <TextBlock Text="Lecturas generales del equipo; no se atribuyen a un juego en ejecución."
+                                       Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,12"/>
+                            <UniformGrid Columns="3">
+                                <Border Style="{StaticResource CardStyle}" Margin="0,0,8,8">
+                                    <StackPanel>
+                                        <TextBlock Text="CPU" Foreground="{DynamicResource TextMutedBrush}"/>
+                                        <TextBlock Text="{Binding DataContext.CpuUsage, RelativeSource={RelativeSource AncestorType=Window}, StringFormat={}{0:F0}%}"
+                                                   FontSize="24" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,5,0,8"/>
+                                        <ProgressBar Value="{Binding DataContext.CpuUsage, RelativeSource={RelativeSource AncestorType=Window}}" Maximum="100"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource CardStyle}" Margin="0,0,8,8">
+                                    <StackPanel>
+                                        <TextBlock Text="RAM" Foreground="{DynamicResource TextMutedBrush}"/>
+                                        <TextBlock Text="{Binding DataContext.RamUsage, RelativeSource={RelativeSource AncestorType=Window}, StringFormat={}{0:F0}%}"
+                                                   FontSize="24" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,5,0,8"/>
+                                        <ProgressBar Value="{Binding DataContext.RamUsage, RelativeSource={RelativeSource AncestorType=Window}}" Maximum="100"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource CardStyle}" Margin="0,0,0,8">
+                                    <StackPanel>
+                                        <TextBlock Text="GPU" Foreground="{DynamicResource TextMutedBrush}"/>
+                                        <TextBlock Text="No disponible" FontSize="18" FontWeight="Bold"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,8,0,4"/>
+                                        <TextBlock Text="No hay lector fiable de carga/FPS." Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Border>
+                            </UniformGrid>
+                        </StackPanel>
+                    </TabItem>
+
+                    <TabItem Header="Optimización">
+                        <Border Style="{StaticResource CardStyle}" Margin="0,6,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Ajustes bajo control" FontSize="14" FontWeight="Bold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                <TextBlock Text="Zona Gamer no cambia prioridades, energía ni configuración del sistema automáticamente. Revisa los perfiles disponibles antes de aplicar ajustes."
+                                           Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,8,0,14"/>
+                                <Button Content="Abrir editor de perfiles"
+                                        Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        CommandParameter="EditorPerfiles" Style="{StaticResource SecondaryButtonStyle}"
+                                        HorizontalAlignment="Left" Padding="12,7"/>
+                            </StackPanel>
+                        </Border>
+                    </TabItem>
+
+                    <TabItem Header="Recomendaciones">
+                        <Border Style="{StaticResource CardStyle}" Margin="0,6,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Recomendaciones basadas en el estado del equipo" FontSize="14" FontWeight="Bold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                <TextBlock Text="Consulta las alertas del inicio para recomendaciones respaldadas por las lecturas disponibles. No se sugieren cambios específicos para juegos sin datos verificados."
+                                           Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,8,0,14"/>
+                                <Button Content="Ver resumen del equipo"
+                                        Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        CommandParameter="Dashboard" Style="{StaticResource SecondaryButtonStyle}"
+                                        HorizontalAlignment="Left" Padding="12,7"/>
+                            </StackPanel>
+                        </Border>
+                    </TabItem>
+                </TabControl>
             </StackPanel>
         </ScrollViewer>
     </Grid>
