@@ -83,6 +83,7 @@ namespace Wpc_SutilBox.ViewModels
         private string _serviceStatusMessage = "Lista de servicios sin cargar.";
         private readonly List<WindowsService> _allWindowsServices = new();
         private readonly List<ProcessInfoDto> _allProcesses = new();
+        private readonly HashSet<int> _pausedProcessIds = new();
         private double _netRecvMbps;
         private double _diskWritesPerSec;
         private double _diskReadMiBPerSec;
@@ -432,6 +433,7 @@ namespace Wpc_SutilBox.ViewModels
         public ICommand RefreshLogsCommand { get; }
         public ICommand RefreshProcessesCommand { get; }
         public ICommand KillProcessCommand { get; }
+        public ICommand TogglePauseProcessCommand { get; }
         public ICommand SetProcessPriorityHighCommand { get; }
         public ICommand SetProcessPriorityNormalCommand { get; }
         public ICommand SetProcessPriorityBelowNormalCommand { get; }
@@ -600,6 +602,7 @@ namespace Wpc_SutilBox.ViewModels
             RefreshLogsCommand = new RelayCommand(_ => RefreshLogs());
             RefreshProcessesCommand = new AsyncRelayCommand(RefreshProcessesAsync);
             KillProcessCommand = new AsyncRelayCommand(KillProcessAsync);
+            TogglePauseProcessCommand = new AsyncRelayCommand(TogglePauseProcessAsync);
             SetProcessPriorityHighCommand = new AsyncRelayCommand(p => SetProcessPriorityAsync(p, ProcessPriorityClass.High));
             SetProcessPriorityNormalCommand = new AsyncRelayCommand(p => SetProcessPriorityAsync(p, ProcessPriorityClass.Normal));
             SetProcessPriorityBelowNormalCommand = new AsyncRelayCommand(p => SetProcessPriorityAsync(p, ProcessPriorityClass.BelowNormal));
@@ -991,6 +994,8 @@ namespace Wpc_SutilBox.ViewModels
         {
             if (_processManagerService == null) return;
             var processes = (await _processManagerService.GetProcessesAsync()).ToList();
+            foreach (var process in processes)
+                process.IsPaused = _pausedProcessIds.Contains(process.Pid);
             _allProcesses.Clear();
             _allProcesses.AddRange(processes);
             ProcessImpact = new ProcessImpactStats
@@ -1054,6 +1059,36 @@ namespace Wpc_SutilBox.ViewModels
             ProcessPriorityClass.Idle => "baja",
             _ => priority.ToString()
         };
+
+        private async Task TogglePauseProcessAsync(object? parameter)
+        {
+            if (_processManagerService == null || parameter is not ProcessInfoDto process || !process.CanKill)
+                return;
+            if (_dialogService == null)
+                return;
+            var resume = process.IsPaused;
+            var message = resume
+                ? $"Se reanudará el proceso '{process.Name}' (PID {process.Pid}). ¿Deseas continuar?"
+                : $"Se pausará (suspenderá temporalmente) el proceso '{process.Name}' (PID {process.Pid}). Puedes reanudarlo después. ¿Deseas continuar?";
+            if (!await _dialogService.ShowConfirmation(message, resume ? "Confirmar reanudación" : "Confirmar pausa"))
+                return;
+            var success = resume
+                ? await _processManagerService.ResumeProcessAsync(process.Pid)
+                : await _processManagerService.SuspendProcessAsync(process.Pid);
+            if (success)
+            {
+                if (resume) _pausedProcessIds.Remove(process.Pid);
+                else _pausedProcessIds.Add(process.Pid);
+                WriteLog($"Proceso {(resume ? "reanudado" : "pausado")} tras confirmación: {process.Name} (PID {process.Pid}).");
+                await RefreshProcessesAsync();
+            }
+            else
+            {
+                GeneralStatusMessage = resume
+                    ? "Windows rechazó la reanudación del proceso."
+                    : "Windows rechazó la pausa del proceso o está protegido.";
+            }
+        }
 
         private async Task KillProcessAsync(object? parameter)
         {

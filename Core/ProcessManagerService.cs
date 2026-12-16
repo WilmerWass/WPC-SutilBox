@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -19,6 +19,14 @@ namespace Wpc_SutilBox.Core
         };
         [DllImport("psapi.dll")]
         static extern bool EmptyWorkingSet(IntPtr hProcess);
+        [DllImport("ntdll.dll")]
+        static extern int NtSuspendProcess(IntPtr processHandle);
+        [DllImport("ntdll.dll")]
+        static extern int NtResumeProcess(IntPtr processHandle);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern IntPtr OpenProcess(uint desiredAccess, bool inheritHandle, int processId);
+        [DllImport("kernel32.dll")]
+        static extern bool CloseHandle(IntPtr handle);
 
         private readonly ILogService _log;
 
@@ -48,6 +56,18 @@ namespace Wpc_SutilBox.Core
                                          p.Id <= 4 ||
                                          p.Id == Environment.ProcessId
                         };
+                        try
+                        {
+                            var modulePath = p.MainModule?.FileName;
+                            if (!string.IsNullOrWhiteSpace(modulePath))
+                            {
+                                info.Path = modulePath;
+                                var version = FileVersionInfo.GetVersionInfo(modulePath);
+                                info.Description = version.FileDescription?.Trim() ?? string.Empty;
+                                info.Publisher = version.CompanyName?.Trim() ?? string.Empty;
+                            }
+                        }
+                        catch { }
                         try
                         {
                             var now = DateTime.UtcNow;
@@ -121,6 +141,54 @@ namespace Wpc_SutilBox.Core
                 catch (Exception ex)
                 {
                     _log.Error($"Error killing pid {pid}", ex);
+                    return false;
+                }
+            });
+        }
+
+        public Task<bool> SuspendProcessAsync(int pid) => ToggleSuspendAsync(pid, suspend: true);
+
+        public Task<bool> ResumeProcessAsync(int pid) => ToggleSuspendAsync(pid, suspend: false);
+
+        private async Task<bool> ToggleSuspendAsync(int pid, bool suspend)
+        {
+            return await Task.Run(() =>
+            {
+                const uint ProcessSuspendResume = 0x0800;
+                try
+                {
+                    if (pid <= 4 || pid == Environment.ProcessId)
+                    {
+                        _log.Warn($"Blocked attempt to suspend protected PID {pid}");
+                        return false;
+                    }
+                    using var process = Process.GetProcessById(pid);
+                    if (ProtectedProcesses.Contains(process.ProcessName))
+                    {
+                        _log.Warn($"Blocked attempt to suspend protected process {process.ProcessName}({pid})");
+                        return false;
+                    }
+                    var handle = OpenProcess(ProcessSuspendResume, false, pid);
+                    if (handle == IntPtr.Zero) return false;
+                    try
+                    {
+                        var status = suspend ? NtSuspendProcess(handle) : NtResumeProcess(handle);
+                        if (status != 0)
+                        {
+                            _log.Error($"{(suspend ? "Suspend" : "Resume")} failed for pid {pid} with NTSTATUS 0x{status:X8}");
+                            return false;
+                        }
+                        _log.Info($"{(suspend ? "Suspended" : "Resumed")} process {process.ProcessName}({pid})");
+                        return true;
+                    }
+                    finally
+                    {
+                        CloseHandle(handle);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _log.Error($"Error {(suspend ? "suspending" : "resuming")} pid {pid}", ex);
                     return false;
                 }
             });
@@ -210,5 +278,3 @@ namespace Wpc_SutilBox.Core
         }
     }
 }
-
-
