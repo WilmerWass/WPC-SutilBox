@@ -6,10 +6,28 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d">
     <UserControl.Resources>
+        <Style x:Key="DashboardCardStyle" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource SurfaceElevatedBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Padding" Value="16"/>
+        </Style>
+        <Style x:Key="DashboardEyebrowStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource InfoBrush}"/>
+        </Style>
+        <Style x:Key="DashboardMetricValueStyle" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Consolas"/>
+            <Setter Property="FontSize" Value="25"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+        </Style>
         <Style x:Key="QuickAccessButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="#171F34"/>
-            <Setter Property="Foreground" Value="#EDF3FF"/>
-            <Setter Property="BorderBrush" Value="#2B3855"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceElevatedBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="14,12"/>
             <Setter Property="Margin" Value="0,0,10,10"/>
@@ -22,14 +40,14 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="12"
+                                CornerRadius="14"
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Card" Property="Background" Value="#202B46"/>
-                                <Setter TargetName="Card" Property="BorderBrush" Value="#3C4E75"/>
+                                <Setter TargetName="Card" Property="Background" Value="{DynamicResource SurfaceHoverBrush}"/>
+                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="Card" Property="Opacity" Value="0.85"/>
@@ -49,18 +67,14 @@
                       HorizontalScrollBarVisibility="Disabled">
             <StackPanel Margin="0,0,8,16">
                 <StackPanel Margin="0,0,0,18">
-                    <TextBlock Text="PANEL PRINCIPAL"
-                               FontSize="10"
-                               FontWeight="SemiBold"
-                               Foreground="#43D6E6"
-                               />
+                        <TextBlock Text="PANEL PRINCIPAL" Style="{StaticResource DashboardEyebrowStyle}"/>
                     <TextBlock Text="Resumen de tu equipo"
                                Margin="0,3,0,2"
                                FontSize="27"
                                FontWeight="Bold"
-                               Foreground="#EDF3FF"/>
+                                   Foreground="{DynamicResource TextPrimaryBrush}"/>
                     <TextBlock FontSize="12"
-                               Foreground="#98A8C7"
+                                   Foreground="{DynamicResource TextMutedBrush}"
                                TextWrapping="Wrap">
                         <Run Text=""/>
                         <Run Text="{Binding SystemInfo.MachineName, Mode=OneWay, TargetNullValue='Equipo local'}"/>
@@ -70,51 +84,49 @@
                 </StackPanel>
 
                 <UniformGrid x:Name="StatusCards" Columns="2" Margin="0,0,0,4">
-                    <Border Background="#171F34" BorderBrush="#2B3855" BorderThickness="1" CornerRadius="14" Padding="16" Margin="0,0,10,10">
+                    <Border Style="{StaticResource DashboardCardStyle}" Margin="0,0,10,10">
                         <StackPanel>
-                            <TextBlock Text="Procesador (CPU)" FontSize="12" Foreground="#98A8C7"/>
+                            <TextBlock Text="Procesador (CPU)" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
                             <TextBlock Text="{Binding CpuUsage, StringFormat={}{0:F0}%}"
-                                       Margin="0,7,0,4" FontSize="24" FontWeight="Bold"
-                                       FontFamily="Consolas" Foreground="#EDF3FF"/>
+                                       Margin="0,7,0,4" Style="{StaticResource DashboardMetricValueStyle}"/>
                             <ProgressBar Value="{Binding CpuUsage, Mode=OneWay}" Maximum="100" Height="6"
-                                         Foreground="#648FFF" Background="#2A3550" BorderThickness="0"/>
+                                         Foreground="{DynamicResource PrimaryBrush}" Background="{DynamicResource SurfaceHoverBrush}" BorderThickness="0"/>
                             <TextBlock Text="{Binding SystemInfo.Processor, TargetNullValue='No disponible'}"
-                                       Margin="0,8,0,0" FontSize="11" Foreground="#98A8C7"
+                                       Margin="0,8,0,0" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"
                                        TextTrimming="CharacterEllipsis" ToolTip="{Binding SystemInfo.Processor}"/>
                         </StackPanel>
                     </Border>
 
-                    <Border Background="#171F34" BorderBrush="#2B3855" BorderThickness="1" CornerRadius="14" Padding="16" Margin="0,0,10,10">
+                    <Border Style="{StaticResource DashboardCardStyle}" Margin="0,0,10,10">
                         <StackPanel>
-                            <TextBlock Text="Memoria RAM" FontSize="12" Foreground="#98A8C7"/>
+                            <TextBlock Text="Memoria RAM" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
                             <TextBlock Text="{Binding RamUsage, StringFormat={}{0:F0}%}"
-                                       Margin="0,7,0,4" FontSize="24" FontWeight="Bold"
-                                       FontFamily="Consolas" Foreground="#EDF3FF"/>
+                                       Margin="0,7,0,4" Style="{StaticResource DashboardMetricValueStyle}"/>
                             <ProgressBar Value="{Binding RamUsage, Mode=OneWay}" Maximum="100" Height="6"
-                                         Foreground="#42D5A2" Background="#2A3550" BorderThickness="0"/>
-                            <TextBlock Margin="0,8,0,0" FontSize="11" Foreground="#98A8C7">
+                                         Foreground="{DynamicResource SuccessBrush}" Background="{DynamicResource SurfaceHoverBrush}" BorderThickness="0"/>
+                            <TextBlock Margin="0,8,0,0" FontSize="11" Foreground="{DynamicResource TextMutedBrush}">
                                 <Run Text="Uso monitorizado · "/>
                                 <Run Text="{Binding SystemInfo.TotalRam, Mode=OneWay, TargetNullValue='No disponible'}"/>
                             </TextBlock>
                         </StackPanel>
                     </Border>
 
-                    <Border Background="#171F34" BorderBrush="#2B3855" BorderThickness="1" CornerRadius="14" Padding="16" Margin="0,0,10,10">
+                    <Border Style="{StaticResource DashboardCardStyle}" Margin="0,0,10,10">
                         <StackPanel>
-                            <TextBlock Text="Almacenamiento del sistema" FontSize="12" Foreground="#98A8C7"/>
+                            <TextBlock Text="Almacenamiento del sistema" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
                             <Grid Margin="0,7,0,4">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="{Binding SystemVolume.UsedBytes, Converter={StaticResource BytesToHumanReadableConverter}, TargetNullValue='No disponible', FallbackValue='No disponible'}"
-                                           FontSize="20" FontWeight="Bold" FontFamily="Consolas" Foreground="#EDF3FF"/>
+                                           FontSize="20" FontWeight="Bold" FontFamily="Consolas" Foreground="{DynamicResource TextPrimaryBrush}"/>
                                 <TextBlock Grid.Column="1" Text="{Binding SystemVolume.FormattedTotal, TargetNullValue='No disp.'}"
-                                           FontSize="11" Foreground="#98A8C7" VerticalAlignment="Bottom" Margin="4,0,0,3"/>
+                                           FontSize="11" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Bottom" Margin="4,0,0,3"/>
                             </Grid>
                             <ProgressBar Value="{Binding SystemVolume.UsedPercentage, Mode=OneWay}" Maximum="100" Height="6"
-                                         Foreground="#648FFF" Background="#2A3550" BorderThickness="0"/>
-                            <TextBlock Margin="0,8,0,0" FontSize="11" Foreground="#98A8C7">
+                                         Foreground="{DynamicResource PrimaryBrush}" Background="{DynamicResource SurfaceHoverBrush}" BorderThickness="0"/>
+                            <TextBlock Margin="0,8,0,0" FontSize="11" Foreground="{DynamicResource TextMutedBrush}">
                                 <Run Text="{Binding SystemVolume.Name, Mode=OneWay, TargetNullValue='Unidad del sistema'}"/>
                                 <Run Text=" · "/>
                                 <Run Text="{Binding SystemVolume.FormattedAvailable, Mode=OneWay, TargetNullValue='No disponible'}"/>
@@ -125,45 +137,44 @@
                         </StackPanel>
                     </Border>
 
-                    <Border Background="#171F34" BorderBrush="#2B3855" BorderThickness="1" CornerRadius="14" Padding="16" Margin="0,0,10,10">
+                    <Border Style="{StaticResource DashboardCardStyle}" Margin="0,0,10,10">
                         <StackPanel>
-                            <TextBlock Text="Salud física del disco" FontSize="12" Foreground="#98A8C7"/>
+                            <TextBlock Text="Salud física del disco" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
                             <TextBlock Text="{Binding DiskHealthSummary}"
                                        Margin="0,7,0,4" FontSize="22" FontWeight="Bold"
-                                       Foreground="#EDF3FF"/>
+                                       Foreground="{DynamicResource TextPrimaryBrush}"/>
                             <TextBlock Text="{Binding DiskHealthDetail}"
-                                       FontSize="11" Foreground="#98A8C7" TextWrapping="Wrap"/>
+                                       FontSize="11" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
                             <TextBlock Text="{Binding DiskHealthTemperatureText}"
-                                       Margin="0,8,0,0" FontSize="11" Foreground="#98A8C7"/>
+                                       Margin="0,8,0,0" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
                         </StackPanel>
                     </Border>
                 </UniformGrid>
 
-                <Border Background="#171F34" BorderBrush="#2B3855" BorderThickness="1"
-                        CornerRadius="14" Padding="18" Margin="0,0,0,14">
+                <Border Style="{StaticResource DashboardCardStyle}" Padding="18" Margin="0,0,0,14">
                     <StackPanel>
                         <Grid Margin="0,0,0,8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="{Binding AttentionHeading}" FontSize="14" FontWeight="Bold" Foreground="#EDF3FF"/>
+                            <TextBlock Text="{Binding AttentionHeading}" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}"/>
                             <TextBlock Grid.Column="1" Text="Acciones directas y reversibles" FontSize="11"
-                                       Foreground="#98A8C7" VerticalAlignment="Center"/>
+                                       Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
                         </Grid>
                         <ItemsControl ItemsSource="{Binding Alerts}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border BorderBrush="#2B3855" BorderThickness="0,1,0,0" Padding="0,11,0,11">
+                                    <Border BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,1,0,0" Padding="0,11,0,11">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
                                             <StackPanel>
-                                                <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" Foreground="#EDF3FF"/>
+                                                <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
                                                 <TextBlock Text="{Binding Description}" Margin="0,3,12,0" FontSize="11"
-                                                           Foreground="#98A8C7" TextWrapping="Wrap"/>
+                                                           Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
                                             </StackPanel>
                                             <Button Grid.Column="1" Content="{Binding ActionLabel}"
                                                     Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
@@ -177,7 +188,7 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                         <TextBlock Text="No hay alertas de recursos activas. Los datos no disponibles se indican en cada tarjeta."
-                                   FontSize="11" Foreground="#98A8C7" TextWrapping="Wrap"
+                                   FontSize="11" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"
                                    Visibility="{Binding HasAlerts, Converter={StaticResource InvertedBooleanToVisibilityConverter}}"/>
                     </StackPanel>
                 </Border>
@@ -189,10 +200,10 @@
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <StackPanel>
-                                <TextBlock Text="Limpieza rápida" FontSize="12" FontWeight="SemiBold" Foreground="#EDF3FF"/>
-                                <TextBlock Text="Discos y espacio" Margin="0,3,0,0" FontSize="11" Foreground="#98A8C7"/>
+                                <TextBlock Text="Limpieza rápida" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                <TextBlock Text="Discos y espacio" Margin="0,3,0,0" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
                             </StackPanel>
-                            <TextBlock Grid.Column="1" Text="Abrir  ›" FontSize="11" Foreground="#EDF3FF" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="Abrir  ›" FontSize="11" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
                         </Grid>
                     </Button>
                     <Button Style="{StaticResource QuickAccessButtonStyle}"
@@ -201,10 +212,10 @@
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <StackPanel>
-                                <TextBlock Text="Programas de inicio" FontSize="12" FontWeight="SemiBold" Foreground="#EDF3FF"/>
-                                <TextBlock Text="Aplicaciones" Margin="0,3,0,0" FontSize="11" Foreground="#98A8C7"/>
+                                <TextBlock Text="Programas de inicio" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                <TextBlock Text="Aplicaciones" Margin="0,3,0,0" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
                             </StackPanel>
-                            <TextBlock Grid.Column="1" Text="Abrir  ›" FontSize="11" Foreground="#EDF3FF" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="Abrir  ›" FontSize="11" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
                         </Grid>
                     </Button>
                     <Button Style="{StaticResource QuickAccessButtonStyle}"
@@ -213,10 +224,10 @@
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <StackPanel>
-                                <TextBlock Text="Procesos activos" FontSize="12" FontWeight="SemiBold" Foreground="#EDF3FF"/>
-                                <TextBlock Text="Rendimiento" Margin="0,3,0,0" FontSize="11" Foreground="#98A8C7"/>
+                                <TextBlock Text="Procesos activos" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                <TextBlock Text="Rendimiento" Margin="0,3,0,0" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
                             </StackPanel>
-                            <TextBlock Grid.Column="1" Text="Abrir  ›" FontSize="11" Foreground="#EDF3FF" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="Abrir  ›" FontSize="11" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
                         </Grid>
                     </Button>
                     <Button Style="{StaticResource QuickAccessButtonStyle}"
@@ -225,10 +236,10 @@
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <StackPanel>
-                                <TextBlock Text="Escáner de Windows" FontSize="12" FontWeight="SemiBold" Foreground="#EDF3FF"/>
-                                <TextBlock Text="Windows y mantenimiento" Margin="0,3,0,0" FontSize="11" Foreground="#98A8C7"/>
+                                <TextBlock Text="Escáner de Windows" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                <TextBlock Text="Windows y mantenimiento" Margin="0,3,0,0" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
                             </StackPanel>
-                            <TextBlock Grid.Column="1" Text="Abrir  ›" FontSize="11" Foreground="#EDF3FF" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="Abrir  ›" FontSize="11" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
                         </Grid>
                     </Button>
                 </UniformGrid>
