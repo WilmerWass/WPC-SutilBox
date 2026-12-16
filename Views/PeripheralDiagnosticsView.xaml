@@ -34,8 +34,8 @@
                     Style="{StaticResource PrimaryButtonStyle}" VerticalAlignment="Center"/>
         </Grid>
 
-        <Border Grid.Row="1" Margin="0,0,0,12" Padding="12"
-                Background="{DynamicResource SurfaceBrush}" CornerRadius="10"
+        <Border Grid.Row="1" Margin="0,0,0,12" Padding="16"
+                Style="{StaticResource CardStyle}"
                 Visibility="{Binding IsTesting, Converter={StaticResource BooleanToVisibilityConverter}}">
             <StackPanel>
                 <TextBlock Text="{Binding TestInstruction}" Foreground="{DynamicResource TextSecondaryBrush}"
