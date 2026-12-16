@@ -12,7 +12,7 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <DockPanel Grid.Row="0" Margin="20,20,20,10">
+        <DockPanel Grid.Row="0" Margin="0,0,0,10">
             <Button DockPanel.Dock="Right" Content="Actualizar" Command="{Binding RefreshCommand}"
                     Style="{StaticResource SecondaryButtonStyle}" Margin="12,0,0,0"/>
             <StackPanel>
@@ -21,14 +21,14 @@
             </StackPanel>
         </DockPanel>
 
-        <Border Grid.Row="1" Background="{DynamicResource SurfaceBrush}" CornerRadius="8"
-                Padding="12" Margin="20,0,20,12">
+        <Border Grid.Row="1" Style="{StaticResource CardStyle}" Margin="0,0,0,12">
             <TextBlock Text="Esta vista muestra las acciones registradas. La reversión real requiere que cada módulo guarde el estado previo; no se modificará Windows desde esta lista."
                        Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
         </Border>
 
-        <DataGrid Grid.Row="2" ItemsSource="{Binding Entries}" AutoGenerateColumns="False"
-                  IsReadOnly="True" CanUserAddRows="False" Margin="20,0,20,20"
+        <Border Grid.Row="2" Style="{StaticResource CardStyle}" Padding="4">
+        <DataGrid ItemsSource="{Binding Entries}" AutoGenerateColumns="False"
+                  IsReadOnly="True" CanUserAddRows="False"
                   HeadersVisibility="Column">
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Fecha" Binding="{Binding Timestamp, StringFormat={}{0:yyyy-MM-dd HH:mm:ss}}" Width="160"/>
@@ -39,5 +39,6 @@
                 <DataGridCheckBoxColumn Header="Revertida" Binding="{Binding WasReverted}" Width="85"/>
             </DataGrid.Columns>
         </DataGrid>
+        </Border>
     </Grid>
 </UserControl>

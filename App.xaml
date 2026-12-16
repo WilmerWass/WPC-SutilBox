@@ -13,7 +13,7 @@
             </ResourceDictionary.MergedDictionaries>
 
             <!-- Recursos globales no dependientes del tema -->
-            <FontFamily x:Key="MainFont">Roboto, Segoe UI, Arial, sans-serif</FontFamily>
+            <FontFamily x:Key="MainFont">Inter, Segoe UI, Arial</FontFamily>
 
             <!-- Escala de espaciado -->
             <System:Double x:Key="SpacingXS">4</System:Double>
@@ -698,23 +698,14 @@
 
             <!-- Estilo para Tarjetas con Hover Animado -->
             <Style x:Key="AnimatedCardStyle" TargetType="Border">
-                <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
-                <Setter Property="CornerRadius" Value="12"/>
-                <Setter Property="Padding" Value="20"/>
-                <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
-                <Setter Property="RenderTransform">
-                    <Setter.Value>
-                        <ScaleTransform ScaleX="1" ScaleY="1"/>
-                    </Setter.Value>
-                </Setter>
+                <Setter Property="Background" Value="{DynamicResource CardGradientBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="CornerRadius" Value="14"/>
+                <Setter Property="Padding" Value="16"/>
                 <Style.Triggers>
                     <Trigger Property="IsMouseOver" Value="True">
-                        <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}"/>
-                        <Setter Property="RenderTransform">
-                            <Setter.Value>
-                                <ScaleTransform ScaleX="1.02" ScaleY="1.02"/>
-                            </Setter.Value>
-                        </Setter>
+                        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
                     </Trigger>
                 </Style.Triggers>
             </Style>

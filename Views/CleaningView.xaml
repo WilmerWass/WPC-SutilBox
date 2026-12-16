@@ -21,13 +21,13 @@
                        Style="{StaticResource SubHeaderTextStyle}" Margin="0,6,0,0" TextWrapping="Wrap"/>
         </StackPanel>
 
-        <Grid Grid.Row="1" Margin="20,0,20,20">
+        <Grid Grid.Row="1" Margin="0,0,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="35*"/>
                 <ColumnDefinition Width="65*"/>
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0" Style="{StaticResource AnimatedCardStyle}" Padding="16" Margin="0,0,12,0"
+            <Border Grid.Column="0" Style="{StaticResource CardStyle}" Margin="0,0,12,0"
                     VerticalAlignment="Stretch">
                 <Grid>
                     <Grid.RowDefinitions>
