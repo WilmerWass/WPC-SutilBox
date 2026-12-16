@@ -13,7 +13,7 @@
             </ResourceDictionary.MergedDictionaries>
 
             <!-- Recursos globales no dependientes del tema -->
-            <FontFamily x:Key="MainFont">Roboto, Segoe UI, Arial, sans-serif</FontFamily>
+            <FontFamily x:Key="MainFont">Inter, Segoe UI, Arial</FontFamily>
 
             <!-- Escala de espaciado -->
             <System:Double x:Key="SpacingXS">4</System:Double>
@@ -147,14 +147,14 @@
                                     <Setter TargetName="ButtonBorder" Property="Background">
                                         <Setter.Value>
                                             <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                                <GradientStop Offset="0" Color="#818CF8"/>
-                                                <GradientStop Offset="1" Color="#A78BFA"/>
+                                                <GradientStop Offset="0" Color="#789EFF"/>
+                                                <GradientStop Offset="1" Color="#43D6E6"/>
                                             </LinearGradientBrush>
                                         </Setter.Value>
                                     </Setter>
                                     <Setter Property="Effect">
                                         <Setter.Value>
-                                            <DropShadowEffect BlurRadius="12" ShadowDepth="3" Direction="270" Color="#6366F1" Opacity="0.4"/>
+                                            <DropShadowEffect BlurRadius="12" ShadowDepth="3" Direction="270" Color="#648FFF" Opacity="0.3"/>
                                         </Setter.Value>
                                     </Setter>
                                 </Trigger>
@@ -249,15 +249,15 @@
                                     <Setter TargetName="NavButtonBorder" Property="Background">
                                         <Setter.Value>
                                             <LinearGradientBrush StartPoint="0,0" EndPoint="1,0" Opacity="0.15">
-                                                <GradientStop Offset="0" Color="#6366F1"/>
-                                                <GradientStop Offset="1" Color="#8B5CF6"/>
+                                                <GradientStop Offset="0" Color="#648FFF"/>
+                                                <GradientStop Offset="1" Color="#43D6E6"/>
                                             </LinearGradientBrush>
                                         </Setter.Value>
                                     </Setter>
                                     <Setter TargetName="NavButtonAccent" Property="Background" Value="{DynamicResource PrimaryBrush}"/>
                                     <Setter TargetName="NavButtonAccent" Property="Effect">
                                         <Setter.Value>
-                                            <DropShadowEffect BlurRadius="8" ShadowDepth="0" Direction="0" Color="#6366F1" Opacity="0.6"/>
+                                            <DropShadowEffect BlurRadius="8" ShadowDepth="0" Direction="0" Color="#43D6E6" Opacity="0.45"/>
                                         </Setter.Value>
                                     </Setter>
                                     <Setter Property="Foreground" Value="White"/>
@@ -328,7 +328,7 @@
 
             <!-- TextBox Moderno y Premium -->
             <Style x:Key="ModernTextBoxStyle" TargetType="TextBox">
-                <Setter Property="Background" Value="#1A1A1A"/>
+                <Setter Property="Background" Value="{DynamicResource SurfaceElevatedBrush}"/>
                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                 <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}"/>
                 <Setter Property="BorderThickness" Value="1"/>
@@ -400,8 +400,8 @@
 
             <!-- CheckBox Premium -->
             <Style x:Key="PremiumCheckBoxStyle" TargetType="CheckBox">
-                <Setter Property="Background" Value="#1A1A1A"/>
-                <Setter Property="BorderBrush" Value="#444"/>
+                <Setter Property="Background" Value="{DynamicResource SurfaceElevatedBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
                 <Setter Property="BorderThickness" Value="1"/>
                 <Setter Property="Padding" Value="12,0"/>
                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
@@ -639,23 +639,14 @@
 
             <!-- Estilo para Tarjetas con Hover Animado -->
             <Style x:Key="AnimatedCardStyle" TargetType="Border">
-                <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
-                <Setter Property="CornerRadius" Value="12"/>
-                <Setter Property="Padding" Value="20"/>
-                <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
-                <Setter Property="RenderTransform">
-                    <Setter.Value>
-                        <ScaleTransform ScaleX="1" ScaleY="1"/>
-                    </Setter.Value>
-                </Setter>
+                <Setter Property="Background" Value="{DynamicResource CardGradientBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="CornerRadius" Value="14"/>
+                <Setter Property="Padding" Value="16"/>
                 <Style.Triggers>
                     <Trigger Property="IsMouseOver" Value="True">
-                        <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}"/>
-                        <Setter Property="RenderTransform">
-                            <Setter.Value>
-                                <ScaleTransform ScaleX="1.02" ScaleY="1.02"/>
-                            </Setter.Value>
-                        </Setter>
+                        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
                     </Trigger>
                 </Style.Triggers>
             </Style>

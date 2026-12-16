@@ -12,7 +12,7 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0" Margin="20,20,20,12">
+        <Grid Grid.Row="0" Margin="0,0,0,12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
@@ -29,8 +29,8 @@
                     Style="{StaticResource PrimaryButtonStyle}" VerticalAlignment="Center"/>
         </Grid>
 
-        <Border Grid.Row="1" Margin="20,0,20,12" Padding="12"
-                Background="{DynamicResource SurfaceBrush}" CornerRadius="10"
+        <Border Grid.Row="1" Margin="0,0,0,12" Padding="16"
+                Style="{StaticResource CardStyle}"
                 Visibility="{Binding IsTesting, Converter={StaticResource BooleanToVisibilityConverter}}">
             <StackPanel>
                 <TextBlock Text="{Binding TestInstruction}" Foreground="{DynamicResource TextSecondaryBrush}"
@@ -98,7 +98,7 @@
             </StackPanel>
         </Border>
 
-        <Grid Grid.Row="2" Margin="20,0,20,20">
+        <Grid Grid.Row="2" Margin="0">
             <Grid.RowDefinitions>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>

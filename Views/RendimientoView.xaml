@@ -16,94 +16,74 @@
         <core:BooleanToStringConverter x:Key="IsForegroundToTypeConverter"/>
     </UserControl.Resources>
     
-    <Grid Style="{StaticResource AnimatedViewStyle}" Margin="20">
+    <Grid Style="{StaticResource AnimatedViewStyle}" Margin="0">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <TextBlock Grid.Row="0" Text="Rendimiento y Procesos" Style="{StaticResource HeaderTextStyle}"/>
+        <StackPanel Grid.Row="0" Margin="0,0,0,14">
+            <TextBlock Text="Rendimiento" Style="{StaticResource HeaderTextStyle}" Margin="0,0,0,3"/>
+            <TextBlock Text="Supervisa el uso del equipo y administra procesos y servicios de Windows."
+                       Style="{StaticResource SubHeaderTextStyle}" FontSize="12"/>
+        </StackPanel>
 
-        <!-- Dashboard Moderno de Métricas -->
+        <!-- Métricas del sistema, enlazadas al monitor local -->
         <UniformGrid Grid.Row="1" Columns="4" Margin="0,0,0,20">
             <!-- CPU -->
-            <Border Style="{StaticResource AnimatedCardStyle}" Margin="5">
-                <StackPanel HorizontalAlignment="Center">
-                    <TextBlock Text="Procesador (CPU)" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,10"/>
-                    <Grid>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="{Binding CpuUsage, Mode=OneWay, StringFormat={}{0:F0}%}" Foreground="White" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center"/>
-                            <TextBlock Text="Uso actual" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="10" HorizontalAlignment="Center"/>
-                        </StackPanel>
-                    </Grid>
-                    <TextBlock Text="{Binding ThermalAlert}" Foreground="#EF4444" FontSize="10" Margin="0,8,0,0" TextAlignment="Center" TextWrapping="Wrap"
+            <Border Style="{StaticResource MetricCardStyle}" Margin="0,0,8,0">
+                <StackPanel>
+                    <TextBlock Text="Procesador (CPU)" Foreground="{DynamicResource TextMutedBrush}" FontSize="12" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding CpuUsage, Mode=OneWay, StringFormat={}{0:F0}%}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="24" FontWeight="Bold" Margin="0,5,0,4"/>
+                    <ProgressBar Value="{Binding CpuUsage}" Maximum="100" Height="6" Foreground="{DynamicResource PrimaryBrush}" Background="{DynamicResource SurfaceBrush}"/>
+                    <ItemsControl ItemsSource="{Binding CpuPerCore}" Margin="0,8,0,0">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="2">
+                                    <ProgressBar Value="{Binding Usage}" Maximum="100" Height="4" VerticalAlignment="Bottom"
+                                                 Foreground="{DynamicResource InfoBrush}" Background="{DynamicResource SurfaceBrush}"/>
+                                    <TextBlock Text="{Binding Index, StringFormat={}N{0}}" FontSize="9" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5"/>
+                                    <TextBlock Text="{Binding Usage, StringFormat={}{0:F0}%}" FontSize="9" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Right" Margin="0,0,0,5"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding ThermalAlert}" Foreground="{DynamicResource DangerBrush}" FontSize="10" Margin="0,8,0,0" TextWrapping="Wrap"
                                Visibility="{Binding ThermalAlert, Converter={StaticResource StringNotEmptyToVisibilityConverter}}"/>
                 </StackPanel>
             </Border>
 
             <!-- RAM -->
-            <Border Style="{StaticResource AnimatedCardStyle}" Margin="5">
-                <StackPanel HorizontalAlignment="Center">
-                    <TextBlock Text="Memoria (RAM)" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,10"/>
-                    <Grid>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="{Binding RamUsage, Mode=OneWay, StringFormat={}{0:0}%}" Foreground="White" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center"/>
-                            <TextBlock Text="Uso" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="10" HorizontalAlignment="Center"/>
-                        </StackPanel>
-                    </Grid>
-                    <TextBlock Text="En uso" Foreground="#888" FontSize="10" Margin="0,8,0,0" HorizontalAlignment="Center"/>
-                </StackPanel>
-            </Border>
-
-            <!-- CPU Cores (Mini View) -->
-            <Border Style="{StaticResource AnimatedCardStyle}" Margin="5">
+            <Border Style="{StaticResource MetricCardStyle}" Margin="4,0">
                 <StackPanel>
-                    <TextBlock Text="Uso por Núcleos" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,15"/>
-                    <ItemsControl ItemsSource="{Binding CpuPerCore}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <UniformGrid Columns="2"/>
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Grid Margin="2">
-                                    <ProgressBar Value="{Binding Usage}" Maximum="100" Height="4" VerticalAlignment="Bottom" Foreground="{DynamicResource PrimaryBrush}"/>
-                                    <TextBlock Text="{Binding Usage, StringFormat={}{0:F0}%}" FontSize="9" Foreground="White" HorizontalAlignment="Right" Margin="0,0,0,4"/>
-                                    <TextBlock Text="{Binding Index, StringFormat={}C{0}}" FontSize="9" Foreground="#666" HorizontalAlignment="Left" Margin="0,0,0,4"/>
-                                </Grid>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    <TextBlock Text="Memoria RAM" Foreground="{DynamicResource TextMutedBrush}" FontSize="12" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding RamUsage, Mode=OneWay, StringFormat={}{0:F0}%}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="24" FontWeight="Bold" Margin="0,5,0,4"/>
+                    <ProgressBar Value="{Binding RamUsage}" Maximum="100" Height="6" Foreground="{DynamicResource SuccessBrush}" Background="{DynamicResource SurfaceBrush}"/>
+                    <TextBlock Text="Uso de memoria" Foreground="{DynamicResource TextMutedBrush}" FontSize="10" Margin="0,8,0,0"/>
                 </StackPanel>
             </Border>
 
             <!-- Red -->
-            <Border Style="{StaticResource AnimatedCardStyle}" Margin="5">
-                <StackPanel HorizontalAlignment="Center">
-                    <TextBlock Text="Red (Descarga)" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,10"/>
-                    <Grid>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="{Binding NetRecvMbps, StringFormat={}{0:F1}}" Foreground="White" FontSize="20" FontWeight="Bold" HorizontalAlignment="Center"/>
-                            <TextBlock Text="Mbps" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="10" HorizontalAlignment="Center"/>
-                        </StackPanel>
-                    </Grid>
-                    <TextBlock Text="↓ Entrada Red" Foreground="#888" FontSize="10" Margin="0,8,0,0" HorizontalAlignment="Center"/>
+            <Border Style="{StaticResource MetricCardStyle}" Margin="4,0">
+                <StackPanel>
+                    <TextBlock Text="Red · descarga" Foreground="{DynamicResource TextMutedBrush}" FontSize="12" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding NetRecvMbps, StringFormat={}{0:F1}}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="24" FontWeight="Bold" Margin="0,5,0,4"/>
+                    <TextBlock Text="Mbps" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11"/>
+                    <TextBlock Text="Tráfico recibido" Foreground="{DynamicResource TextMutedBrush}" FontSize="10" Margin="0,8,0,0"/>
                 </StackPanel>
             </Border>
 
             <!-- Disco -->
-            <Border Style="{StaticResource AnimatedCardStyle}" Margin="5">
-                <StackPanel HorizontalAlignment="Center">
-                    <TextBlock Text="Impacto Disco" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,10"/>
-                    <Grid>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="{Binding DiskWritesPerSec, StringFormat={}{0:F0}}" Foreground="White" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center"/>
-                            <TextBlock Text="I/O" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="10" HorizontalAlignment="Center"/>
-                        </StackPanel>
-                    </Grid>
-                    <TextBlock Text="Escrituras/s" Foreground="#888" FontSize="10" Margin="0,8,0,0" HorizontalAlignment="Center"/>
+            <Border Style="{StaticResource MetricCardStyle}" Margin="8,0,0,0">
+                <StackPanel>
+                    <TextBlock Text="Actividad de disco" Foreground="{DynamicResource TextMutedBrush}" FontSize="12" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding DiskWritesPerSec, StringFormat={}{0:F0}}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="24" FontWeight="Bold" Margin="0,5,0,4"/>
+                    <TextBlock Text="escrituras / s" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11"/>
+                    <TextBlock Text="Actividad de escritura" Foreground="{DynamicResource TextMutedBrush}" FontSize="10" Margin="0,8,0,0"/>
                 </StackPanel>
             </Border>
         </UniformGrid>
@@ -111,7 +91,7 @@
         <TabControl Grid.Row="2" Background="Transparent" BorderThickness="0">
             <!-- Procesos -->
             <TabItem Header="Procesos Activos">
-                <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="0,12,12,12" Padding="15">
+                <Border Style="{StaticResource CardStyle}" CornerRadius="0,14,14,14">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
@@ -127,9 +107,9 @@
                             </Grid.ColumnDefinitions>
                             
                             <!-- Cuadro de búsqueda -->
-                            <Border Grid.Column="0" 
-                                    Background="{DynamicResource WindowBackgroundBrush}" 
-                                    BorderBrush="{DynamicResource SecondaryTextBrush}" 
+                            <Border Grid.Column="0"
+                            Background="{DynamicResource SurfaceElevatedBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}"
                                     BorderThickness="1" 
                                     CornerRadius="6"
                                     Padding="10,8">
@@ -195,8 +175,8 @@
                                                             <Setter.Value>
                                                                 <VisualBrush Stretch="None" AlignmentX="Left">
                                                                     <VisualBrush.Visual>
-                                                                        <TextBlock Text="Buscar proceso por nombre o PID" 
-                                                                                   Foreground="White" 
+                                                                        <TextBlock Text="Buscar proceso por nombre o PID"
+                                                                                   Foreground="{DynamicResource TextMutedBrush}"
                                                                                    FontSize="13"
                                                                                    Opacity="0.6"/>
                                                                     </VisualBrush.Visual>
@@ -260,13 +240,13 @@
                                             <Setter Property="Template">
                                                 <Setter.Value>
                                                     <ControlTemplate TargetType="{x:Type GroupItem}">
-                                                        <Expander IsExpanded="True" BorderBrush="#222" BorderThickness="0,0,0,1" Margin="0,0,0,10">
+                                                        <Expander IsExpanded="True" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,0,1" Margin="0,0,0,10">
                                                             <Expander.Header>
                                                                 <StackPanel Orientation="Horizontal" Margin="0,5">
                                                                     <TextBlock Text="{Binding Name, Converter={StaticResource IsForegroundToTypeConverter}, ConverterParameter='Aplicaciones en Primer Plano|Procesos en Segundo Plano'}" 
                                                                                FontWeight="Bold" Foreground="{DynamicResource PrimaryBrush}" FontSize="14"/>
-                                                                    <TextBlock Text="{Binding ItemCount, StringFormat=' ({0})'}" 
-                                                                               Foreground="#888" VerticalAlignment="Center" Margin="5,0,0,0"/>
+                                                                    <TextBlock Text="{Binding ItemCount, StringFormat=' ({0})'}"
+                                                                               Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="5,0,0,0"/>
                                                                 </StackPanel>
                                                             </Expander.Header>
                                                             <ItemsPresenter Margin="20,0,0,0"/>
@@ -303,7 +283,7 @@
 
             <!-- Servicios -->
             <TabItem Header="Servicios">
-                <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="0,12,12,12" Padding="15">
+                <Border Style="{StaticResource CardStyle}" CornerRadius="0,14,14,14">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
@@ -319,9 +299,9 @@
                             </Grid.ColumnDefinitions>
                             
                             <!-- Cuadro de búsqueda -->
-                            <Border Grid.Column="0" 
-                                    Background="{DynamicResource WindowBackgroundBrush}" 
-                                    BorderBrush="{DynamicResource SecondaryTextBrush}" 
+                            <Border Grid.Column="0"
+                                    Background="{DynamicResource SurfaceElevatedBrush}"
+                                    BorderBrush="{DynamicResource BorderBrush}"
                                     BorderThickness="1" 
                                     CornerRadius="6"
                                     Padding="10,8">
@@ -387,8 +367,8 @@
                                                             <Setter.Value>
                                                                 <VisualBrush Stretch="None" AlignmentX="Left">
                                                                     <VisualBrush.Visual>
-                                                                        <TextBlock Text="Buscar servicio por nombre..." 
-                                                                                   Foreground="White" 
+                                                                        <TextBlock Text="Buscar servicio por nombre..."
+                                                                                   Foreground="{DynamicResource TextMutedBrush}"
                                                                                    FontSize="13"
                                                                                    Opacity="0.6"/>
                                                                     </VisualBrush.Visual>

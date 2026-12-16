@@ -16,7 +16,7 @@
         <Button Grid.Row="0" Content="Actualizar lista" Command="{Binding RefreshCommand}"
                 Style="{StaticResource SecondaryButtonStyle}" HorizontalAlignment="Right"/>
 
-        <Border Grid.Row="1" Style="{StaticResource AnimatedCardStyle}">
+        <Border Grid.Row="1" Style="{StaticResource CardStyle}">
             <StackPanel>
                 <TextBlock Text="Aplicaciones al iniciar Windows" FontSize="18" FontWeight="SemiBold" Foreground="White" Margin="0,0,0,15"/>
                 

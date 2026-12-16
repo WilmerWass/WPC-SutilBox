@@ -6,12 +6,12 @@
              mc:Ignorable="d" 
              d:DesignHeight="450" d:DesignWidth="800">
     <ScrollViewer Style="{StaticResource AnimatedViewStyle}">
-        <StackPanel Margin="20">
-            <TextBlock Text="Configuración del Sistema" Style="{StaticResource HeaderTextStyle}" Margin="0,0,0,10"/>
-            <TextBlock Text="Personaliza el comportamiento y la apariencia de Wpc_SutilBox" Style="{StaticResource SubHeaderTextStyle}" Margin="0,0,0,30"/>
+        <StackPanel Margin="0,0,12,20">
+            <TextBlock Text="Configuración" Style="{StaticResource HeaderTextStyle}" Margin="0,0,0,4"/>
+            <TextBlock Text="Personaliza el comportamiento y la apariencia de WPC-SutilBox." Style="{StaticResource SubHeaderTextStyle}" Margin="0,0,0,18"/>
 
             <!-- Herramientas Avanzadas -->
-            <Border Style="{StaticResource AnimatedCardStyle}" Margin="0,0,0,20">
+            <Border Style="{StaticResource CardStyle}" Margin="0,0,0,12">
                 <StackPanel>
                     <TextBlock Text="Herramientas Avanzadas" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,0,20"/>
                     <TextBlock Text="Configuración detallada de rendimiento y perfiles." Foreground="{DynamicResource TextMutedBrush}" FontSize="12" Margin="0,0,0,15"/>
@@ -20,7 +20,7 @@
             </Border>
 
             <!-- Comportamiento -->
-            <Border Style="{StaticResource AnimatedCardStyle}" Margin="0,0,0,20">
+            <Border Style="{StaticResource CardStyle}" Margin="0,0,0,12">
                 <StackPanel>
                     <TextBlock Text="Comportamiento del Sistema" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,0,20"/>
                     
@@ -55,7 +55,7 @@
             </Border>
 
             <!-- Personalización -->
-            <Border Style="{StaticResource AnimatedCardStyle}" Margin="0,0,0,20">
+            <Border Style="{StaticResource CardStyle}" Margin="0,0,0,12">
                 <StackPanel>
                     <TextBlock Text="Apariencia y Estilo" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,0,20"/>
                     
@@ -113,7 +113,7 @@
                         <!-- Custom Hex Input -->
                          <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,10">
                             <TextBlock Text="#" Foreground="#888" VerticalAlignment="Center" Margin="0,0,5,0" FontSize="14"/>
-                            <TextBox x:Name="HexInput" Text="" Width="80" Height="30" VerticalContentAlignment="Center" Padding="5,0" Background="#222" Foreground="White" BorderThickness="1" BorderBrush="#444"/>
+                            <TextBox x:Name="HexInput" Text="" Width="80" Height="30" VerticalContentAlignment="Center" Padding="5,0" Background="{DynamicResource SurfaceElevatedBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}"/>
                             <Button Content="Aplicar" Command="{Binding ChangeAccentColorCommand}" CommandParameter="{Binding Text, ElementName=HexInput}" Style="{StaticResource SecondaryButtonStyle}" Margin="5,0,0,0" Height="30" Padding="10,0"/>
                         </StackPanel>
                     </WrapPanel>
@@ -135,7 +135,7 @@
             </Border>
 
             <!-- Soporte y Logs -->
-            <Border Style="{StaticResource AnimatedCardStyle}">
+            <Border Style="{StaticResource CardStyle}">
                 <StackPanel>
                     <TextBlock Text="Soporte y Diagnóstico" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,0,20"/>
                     <TextBlock Text="Si experimentas problemas, puedes revisar los registros de actividad." Foreground="#888" FontSize="12" Margin="0,0,0,15"/>

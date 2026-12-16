@@ -11,7 +11,7 @@
         </ItemsPanelTemplate>
     </UserControl.Resources>
 
-    <Grid x:Name="RootLayout" Margin="20" MinWidth="0" MinHeight="0">
+    <Grid x:Name="RootLayout" Margin="0" MinWidth="0" MinHeight="0">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>

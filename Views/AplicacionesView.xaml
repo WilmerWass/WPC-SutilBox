@@ -4,7 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              mc:Ignorable="d" d:DesignHeight="600" d:DesignWidth="900">
-    <Grid Style="{StaticResource AnimatedViewStyle}" Margin="10">
+    <Grid Style="{StaticResource AnimatedViewStyle}" Margin="0">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -36,7 +36,8 @@
                        TextWrapping="Wrap" Margin="0,0,0,8"/>
             <ProgressBar Grid.Row="1" Height="3" Margin="0,0,0,8" IsIndeterminate="True"
                          Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-            <DataGrid Grid.Row="2" ItemsSource="{Binding FilteredInstalledApps}" AutoGenerateColumns="False"
+            <Border Grid.Row="2" Style="{StaticResource CardStyle}">
+            <DataGrid ItemsSource="{Binding FilteredInstalledApps}" AutoGenerateColumns="False"
                       IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
                       EnableRowVirtualization="True" VirtualizingPanel.IsVirtualizing="True"
                       VirtualizingPanel.VirtualizationMode="Recycling">
@@ -62,6 +63,7 @@
                     </DataGridTemplateColumn>
                 </DataGrid.Columns>
             </DataGrid>
+            </Border>
         </Grid>
     </Grid>
 </UserControl>
