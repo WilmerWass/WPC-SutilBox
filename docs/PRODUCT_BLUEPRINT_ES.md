@@ -1,6 +1,6 @@
 # Blueprint de producto — WPC-SutilBox
 
-**Estado:** Beta 1.1.5 (`1.1.5-beta`) / evolución activa
+**Estado:** Beta 1.1.6 (`1.1.6-beta`) / estabilización activa
 **Producto prioritario:** WPC-SutilBox General
 
 > **Principio rector:** SUTILBOX debe explicar cada acción, evitar cambios aleatorios y dar al usuario control sobre lo que modifica.

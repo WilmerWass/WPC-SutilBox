@@ -16,24 +16,24 @@ Este documento es la **ÚNICA fuente oficial de planificación** de WPC-SutilBox
 ---
 
 ## ESTADO ACTUAL DEL PROYECTO
-Nos encontramos oficialmente en **BETA 1.1.5** (`1.1.5-beta` / ensamblado `1.1.5.0`), dentro de la fase de estabilización y calidad.
+Nos encontramos oficialmente en **BETA 1.1.6** (`1.1.6-beta` / ensamblado `1.1.6.0`), dentro de la fase de estabilización y calidad. No se considera todavía una versión estable de distribución: falta completar la auditoría funcional y visual manual en Windows.
 
-La Beta 1.1.5 reorganiza completamente la página de inicio (Dashboard) transformándola de una vista informativa pasiva a una central de control accionable. Incluye: score de salud del PC, acciones rápidas a las herramientas más usadas, alertas contextuales dinámicas, y actividad reciente. El detalle está en el plan `dashboard-1-1-5-reorg.md`.
+La Beta 1.1.6 continúa el trabajo de consolidación visual según `aireglas/proto 4.html`, corrige la distribución responsiva del Dashboard y evita representar como porcentaje el estado SMART cuando no hay una medición porcentual. El detalle y los pendientes están en [BETA_1.1.6.md](BETA_1.1.6.md).
 
-* 🟢 Dashboard accionable con score de salud, 8 acciones rápidas, alertas dinámicas y actividad reciente.
-* 🟢 Métricas compactas en barra superior con saludo contextual.
-* ⚪ Eliminación de perfiles de rendimiento del dashboard (se mantienen en sección Rendimiento).
-* 🟢 Compilación Release: 0 errores y 0 advertencias.
+* 🔴 La verificación más reciente de pruebas WPF dio 61/62; `MainWindow_AllSections_RenderWithoutBindingErrors` falla al cargar Gestión de procesos (`DeferredAppResourceReference.GetValue`). No distribuir hasta resolverlo.
+* 🟢 Build Release de la solución: 0 errores.
+* ⚠️ NuGet `NU1900`: no se pudo consultar la auditoría de vulnerabilidades por indisponibilidad de nuget.org.
+* ⚠️ Revisión manual en Windows de todos los módulos y acciones sensibles pendiente.
 
 ---
 
-### Beta 1.1.4 (Anterior)
+### Beta 1.1.5 (Anterior)
 
-La Beta 1.1.5 consolida navegación, análisis, diagnóstico de periféricos y configuración. El detalle, los límites y la validación pendiente están en [BETA_1.1.5.md](BETA_1.1.5.md).
+La Beta 1.1.5 consolidó navegación, análisis, diagnóstico de periféricos y configuración. El detalle y los límites están en [BETA_1.1.5.md](BETA_1.1.5.md).
 
 * ⚠️ Confirmación, punto de restauración previo y resultado explícito del perfil: implementados; falta prueba en Windows elevado.
 * ⚠️ Restauración del snapshot (plan de energía y servicios capturados): implementada; no es una reversión universal.
-* ⚠️ Compilación WPF Beta 1.1.5: 0 errores; quedan advertencias CA1416 de plataforma.
+* ⚠️ La validación funcional de algunas acciones en Windows elevado seguía pendiente.
 
 ---
 

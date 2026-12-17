@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -73,6 +74,8 @@ public class WpfUiAndBindingTests
                 }
                 app.ChangeTheme(true);
                 app.ChangeAccentColor("#4F46E5");
+                Assert.NotNull(app.TryFindResource("DangerButtonStyle"));
+                Assert.NotNull(app.TryFindResource("SurfaceElevatedBrush"));
                 Assert.IsType<Grid>(new ProcessManagerView().Content);
 
                 var services = new ServiceCollection();
@@ -253,6 +256,13 @@ public class WpfUiAndBindingTests
                 PumpDispatcher();
                 var dashboard = FindVisualChild<DashboardOverviewView>(content);
                 Assert.NotNull(dashboard);
+                var statusCards = dashboard!.FindName("StatusCards") as UniformGrid;
+                Assert.NotNull(statusCards);
+                Assert.Equal(2, statusCards!.Columns);
+                var diskHealthDetail = dashboard.FindName("DiskHealthDetailText") as TextBlock;
+                Assert.NotNull(diskHealthDetail);
+                Assert.Equal("DiskHealthDetail",
+                    diskHealthDetail!.GetBindingExpression(TextBlock.TextProperty)?.ParentBinding.Path?.Path);
                 var dashboardLabels = FindVisualChildren<TextBlock>(dashboard!)
                     .Select(textBlock => textBlock.Text)
                     .ToArray();

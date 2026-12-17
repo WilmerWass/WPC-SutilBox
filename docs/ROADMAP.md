@@ -1,7 +1,7 @@
 # WPC-SUTILBOX — Roadmap
 
 **Estado:** Documento de dirección y planificación de producto  
-**Versión actual:** Beta 1.1.5 (`1.1.5-beta`)
+**Versión actual:** Beta 1.1.6 (`1.1.6-beta`, en estabilización)
 **Prioridad actual:** Estabilización de WPC-SutilBox General (Beta 1)
 
 ---

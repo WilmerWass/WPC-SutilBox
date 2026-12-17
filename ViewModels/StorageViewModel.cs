@@ -505,6 +505,12 @@ public sealed class StorageDriveCard
             : !disk.SmartOk
                 ? "SMART · Revisar"
                 : disk.Temperature > 0 ? $"{disk.Temperature} °C · OK" : "SMART OK";
+        SmartBadgeBackground = disk == null || !disk.SmartStatusKnown
+            ? "#202B46"
+            : !disk.SmartOk ? "#492733" : "#173B35";
+        SmartBadgeForeground = disk == null || !disk.SmartStatusKnown
+            ? "#98A8C7"
+            : !disk.SmartOk ? "#FF9BA5" : "#42D5A2";
     }
 
     public StorageVolumeInfo Volume { get; }
@@ -517,6 +523,8 @@ public sealed class StorageDriveCard
     public string Model { get; }
     public double UsedPercent { get; }
     public string SmartBadge { get; }
+    public string SmartBadgeBackground { get; }
+    public string SmartBadgeForeground { get; }
     public string AccentColor => IsSystem ? "#648FFF" : "#43D6E6";
 
     private static string FormatGb(long bytes)

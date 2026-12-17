@@ -19,7 +19,8 @@ Bienvenido a la documentación oficial del proyecto.
 - [Fase 7 — Validación](FASE7_VALIDACION_2026-11-24.md)
 - [Roadmap](ROADMAP.md) — dirección por etapas y versiones.
 - [Historial de cambios](CHANGELOG.md) — versiones publicadas y sus límites.
-- [Beta 1.1.5](BETA_1.1.5.md) — alcance, límites y validación de la entrega actual.
+- [Beta 1.1.6](BETA_1.1.6.md) — alcance, límites, validación y pendientes de la entrega en estabilización.
+- [Beta 1.1.5](BETA_1.1.5.md) — alcance, límites y validación de la beta anterior.
 - [Beta 1.1.4](BETA_1.1.4.md) — perfiles de rendimiento: alcance, validación y riesgos.
 - [Beta 1.1.3](BETA_1.1.3.md) — limpieza temporal controlada.
 - [Desarrollo](DEVELOPMENT.md) — normas de código y calidad.

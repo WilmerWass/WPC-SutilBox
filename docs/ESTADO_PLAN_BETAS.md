@@ -1,9 +1,11 @@
 # WPC SUTILBOX — Plan de Reinicio Beta 1
 
-**Estado:** Beta 1.1.5 (`1.1.5-beta`) en estabilización
+**Estado:** Beta 1.1.6 (`1.1.6-beta`) en estabilización
 **Objetivo:** mejorar claridad, consistencia, seguridad y experiencia sin romper las funciones existentes.
 
-La entrega actual documentada es [Beta 1.1.5](BETA_1.1.5.md): correcciones de navegación y análisis, diagnósticos de hardware y consolidación de módulos. La compilación WPF verificada para esta entrega terminó con 0 errores y advertencias CA1416 pendientes.
+La entrega en preparación es [Beta 1.1.6](BETA_1.1.6.md): correcciones visuales y responsivas, aún pendiente de auditoría funcional completa en Windows. No se declara estable ni lista para distribución general.
+
+**Bloqueo actual:** la suite Release más reciente terminó 61/62; la prueba integral de render falla en Gestión de procesos con una excepción de referencia diferida WPF durante `UpdateLayout`. No distribuir hasta resolverlo y volver a pasar la suite.
 
 ## 1. Objetivos
 

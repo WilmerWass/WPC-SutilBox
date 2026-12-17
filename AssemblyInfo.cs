@@ -4,8 +4,8 @@ using System.Windows;
 
 [assembly: InternalsVisibleTo("WPC-SutilBox.Tests")]
 
-[assembly: AssemblyVersion("1.1.5.0")]
-[assembly: AssemblyFileVersion("1.1.5.0")]
+[assembly: AssemblyVersion("1.1.6.0")]
+[assembly: AssemblyFileVersion("1.1.6.0")]
 
 [assembly:ThemeInfo(
     ResourceDictionaryLocation.None,            //donde se encuentran los diccionarios de recursos específicos del tema

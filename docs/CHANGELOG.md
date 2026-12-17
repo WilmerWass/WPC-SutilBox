@@ -4,6 +4,19 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/).
 Las versiones `1.1.x-beta` de 2026 describen el código actual de WPC-SutilBox.
 Las notas históricas de `release_versiones/` anteriores a la Beta 1.1.1 pertenecen a la generación WassControlSys y no describen este binario.
 
+## [1.1.6-beta] - 2026-12-16 (Beta 1.1.6 Estabilización visual)
+
+### Corregido
+* Inicio distribuye las tarjetas de estado en dos columnas en ventanas normales y cuatro en ventanas amplias.
+* La tarjeta SMART del Dashboard muestra el detalle observado en lugar de una barra fija que aparentaba un porcentaje de salud.
+* El distintivo SMART de Discos y espacio diferencia estados sin datos, correcto y requiere revisión mediante colores semánticos.
+* Identidad de ensamblado, manifiesto y documentación actualizada a `1.1.6-beta` / `1.1.6.0`.
+
+### Validación y límites
+* La suite Release pasó 62/62 en una ejecución previa; la verificación más reciente dio 61/62 por un fallo de render WPF al cargar Gestión de procesos (`DeferredAppResourceReference.GetValue`). No distribuir hasta resolverlo.
+* NuGet reporta `NU1900` porque no pudo consultar el servicio de auditoría de vulnerabilidades en nuget.org.
+* La auditoría manual completa de pantallas, permisos y estados de error en Windows sigue pendiente; esta beta no se declara estable ni lista para distribución general.
+
 ## [1.1.5-beta] - 2026-11-17 (Beta 1.1.5 Diagnóstico y consistencia)
 
 ### Añadido

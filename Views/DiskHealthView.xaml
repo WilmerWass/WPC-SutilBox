@@ -103,8 +103,10 @@
                                     <StackPanel>
                                         <Grid>
                                             <TextBlock Text="{Binding DisplayName}" FontSize="12" FontWeight="SemiBold" Foreground="White"/>
-                                            <Border HorizontalAlignment="Right" CornerRadius="8" Padding="8,2" Background="#173B35">
-                                                <TextBlock Text="{Binding SmartBadge}" FontSize="11" Foreground="#42D5A2"/>
+                                            <Border HorizontalAlignment="Right" CornerRadius="8" Padding="8,2"
+                                                    Background="{Binding SmartBadgeBackground, Converter={StaticResource HexToBrushConverter}}">
+                                                <TextBlock Text="{Binding SmartBadge}" FontSize="11"
+                                                           Foreground="{Binding SmartBadgeForeground, Converter={StaticResource HexToBrushConverter}}"/>
                                             </Border>
                                         </Grid>
                                         <StackPanel Orientation="Horizontal" Margin="0,5,0,2">
