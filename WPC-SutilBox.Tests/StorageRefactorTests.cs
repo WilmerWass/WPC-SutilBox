@@ -149,6 +149,31 @@ public sealed class StorageRefactorTests
         });
 
     [Fact]
+    public Task PeripheralDiagnosticsViewModel_RemembersKeyboardKeysAndProvidesWindowsSettings() =>
+        RunOnStaThread(async () =>
+        {
+            var vm = new PeripheralDiagnosticsViewModel(
+                new TestPeripheralDiagnosticService(
+                [
+                    new PeripheralDiagnostic { Category = "Teclado", Name = "Teclado USB", Status = "Correcto" },
+                    new PeripheralDiagnostic { Category = "Mouse", Name = "Mouse USB", Status = "Correcto" }
+                ]),
+                new TestLogService());
+
+            await vm.RefreshAsync();
+            vm.TestCategoryCommand.Execute("Teclado");
+            vm.RecordKey("A");
+            vm.RecordKey("Return");
+
+            Assert.True(Assert.Single(vm.KeyboardRows.SelectMany(row => row), key => key.Key == "A").IsObserved);
+            Assert.True(Assert.Single(vm.KeyboardRows.SelectMany(row => row), key => key.Key == "Return").IsObserved);
+            Assert.Contains("A", vm.ObservedKeys);
+            Assert.Equal("ms-settings:typing", Assert.Single(vm.TestTargets, target => target.Category == "Teclado").SettingsUri);
+            Assert.Equal("ms-settings:mousetouchpad", Assert.Single(vm.TestTargets, target => target.Category == "Mouse").SettingsUri);
+            Assert.Equal("ms-settings:troubleshoot", Assert.Single(vm.TestTargets, target => target.Category == "Mouse").TroubleshooterUri);
+        });
+
+    [Fact]
     public Task DriversViewModel_LoadsAndFiltersNonTestableDeviceInventory() =>
         RunOnStaThread(async () =>
         {

@@ -24,12 +24,21 @@ namespace Wpc_SutilBox.Models
             "Audio" => "Salida de audio",
             _ => Category
         };
+        public string SettingsUri => Category switch
+        {
+            "Teclado" => "ms-settings:typing",
+            "Mouse" => "ms-settings:mousetouchpad",
+            "Pantalla" => "ms-settings:display",
+            "Audio" => "ms-settings:sound",
+            _ => "ms-settings:devices"
+        };
+        public string TroubleshooterUri => "ms-settings:troubleshoot";
         public string Description => Category switch
         {
-            "Teclado" => "Captura teclas observadas en la aplicación; no guarda lo que escribes.",
-            "Mouse" => "Comprueba botones, movimiento y rueda mediante eventos del equipo.",
-            "Pantalla" => "Muestra patrones de color para inspección visual.",
-            "Audio" => "Reproduce un tono por la salida de audio predeterminada.",
+            "Teclado" => "Pulsa las teclas y comprueba cuáles quedan iluminadas.",
+            "Mouse" => "Comprueba los botones, la rueda y el movimiento del puntero.",
+            "Pantalla" => "Muestra cinco colores a pantalla completa, tres segundos cada uno.",
+            "Audio" => "Prueba por separado los canales izquierdo y derecho.",
             _ => string.Empty
         };
     }

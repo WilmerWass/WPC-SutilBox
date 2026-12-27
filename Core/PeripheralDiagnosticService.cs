@@ -78,26 +78,27 @@ namespace Wpc_SutilBox.Core
                 try
                 {
                     using var searcher = new ManagementObjectSearcher(
-                        "SELECT Model, Size, Status, PNPDeviceID FROM Win32_DiskDrive " +
-                        "WHERE InterfaceType = 'USB' OR PNPDeviceID LIKE 'USB%'");
+                        @"root\Microsoft\Windows\Storage",
+                        "SELECT FriendlyName, Size, Number FROM MSFT_Disk WHERE BusType = 7");
                     using var results = searcher.Get();
 
                     foreach (ManagementObject item in results)
                     {
                         using (item)
                         {
-                            string model = item["Model"]?.ToString() ?? "Dispositivo USB sin nombre";
-                            string status = item["Status"]?.ToString() ?? "Estado no disponible";
-                            string deviceId = item["PNPDeviceID"]?.ToString() ?? string.Empty;
+                            string model = item["FriendlyName"]?.ToString() ?? "Dispositivo USB sin nombre";
                             string capacity = ulong.TryParse(item["Size"]?.ToString(), out ulong bytes)
                                 ? $"{bytes / 1024d / 1024d / 1024d:F1} GB (nominal)"
                                 : "No disponible";
+                            string deviceId = int.TryParse(item["Number"]?.ToString(), out int number)
+                                ? $"Disco {number}"
+                                : "Disco USB";
 
                             devices.Add(new UsbStorageDiagnostic
                             {
                                 Model = model,
                                 Capacity = capacity,
-                                Status = status,
+                                Status = "Conectada (USB)",
                                 DeviceId = deviceId
                             });
                         }

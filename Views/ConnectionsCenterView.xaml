@@ -9,7 +9,7 @@
         <TabItem Header="Periféricos">
             <views:PeripheralDiagnosticsView DataContext="{Binding DataContext.PeripheralDiagnosticsViewModel, RelativeSource={RelativeSource AncestorType=Window}}"/>
         </TabItem>
-        <TabItem Header="USB">
+        <TabItem Header="Almacenamiento USB">
             <views:UsbStorageView DataContext="{Binding DataContext.UsbStorageViewModel, RelativeSource={RelativeSource AncestorType=Window}}"/>
         </TabItem>
         <TabItem Header="Red">

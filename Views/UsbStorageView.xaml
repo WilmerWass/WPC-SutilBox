@@ -16,7 +16,7 @@
             <Button DockPanel.Dock="Right" Content="Actualizar" Command="{Binding RefreshCommand}"
                     Style="{StaticResource SecondaryButtonStyle}" Margin="12,0,0,0"/>
             <StackPanel>
-                <TextBlock Text="Unidades USB" Style="{StaticResource HeaderTextStyle}"/>
+                <TextBlock Text="Almacenamiento USB" Style="{StaticResource HeaderTextStyle}"/>
                 <TextBlock Text="{Binding StatusMessage}" Style="{StaticResource SubHeaderTextStyle}"
                            Margin="0,6,0,0" TextWrapping="Wrap"/>
             </StackPanel>

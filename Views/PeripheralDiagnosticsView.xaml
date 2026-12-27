@@ -4,7 +4,8 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              mc:Ignorable="d"
-             d:DesignHeight="650" d:DesignWidth="1000">
+             d:DesignHeight="650" d:DesignWidth="1000"
+             DataContextChanged="PeripheralDiagnosticsView_DataContextChanged">
     <Grid Style="{StaticResource AnimatedViewStyle}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -61,6 +62,18 @@
                                         Command="{Binding DataContext.TestCategoryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                         CommandParameter="{Binding Category}"
                                         Style="{StaticResource SecondaryButtonStyle}" HorizontalAlignment="Left"/>
+                                <WrapPanel Margin="0,8,0,0">
+                                    <Button Content="⚙ Configuración de Windows"
+                                            Command="{Binding DataContext.OpenDeviceSettingsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding Category}"
+                                            Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,6,6"
+                                            Padding="8,5" FontSize="11"/>
+                                    <Button Content="Solucionar problemas"
+                                            Command="{Binding DataContext.OpenTroubleshooterCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding Category}"
+                                            Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,0,6"
+                                            Padding="8,5" FontSize="11"/>
+                                </WrapPanel>
                             </StackPanel>
                         </Border>
                     </DataTemplate>
@@ -73,73 +86,241 @@
             </Border>
         </Grid>
 
-        <Border Grid.Row="2" Margin="0,0,0,10" Padding="16"
+        <Border Grid.Row="2" Margin="0,0,0,10" Padding="14"
                 Style="{StaticResource CardStyle}"
                 Visibility="{Binding IsTesting, Converter={StaticResource BooleanToVisibilityConverter}}">
-            <StackPanel>
-                <TextBlock Text="{Binding TestInstruction}" Foreground="{DynamicResource TextSecondaryBrush}"
-                           TextWrapping="Wrap" Margin="0,0,0,10"/>
-                <Border Visibility="{Binding IsTestingKeyboard, Converter={StaticResource BooleanToVisibilityConverter}}"
-                        Background="{DynamicResource BackgroundBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
-                        BorderThickness="1" CornerRadius="8" Padding="12" Focusable="True"
-                        MouseDown="KeyboardCaptureTarget_MouseDown"
-                        PreviewKeyDown="KeyboardCaptureTarget_PreviewKeyDown">
-                    <StackPanel>
-                        <TextBlock Text="Área de prueba del teclado — haz clic aquí y pulsa teclas"
-                                   Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold"/>
-                        <TextBlock Text="{Binding LastKey, StringFormat='{}Última tecla observada: {0}'}"
-                                   Foreground="{DynamicResource PrimaryBrush}" Margin="0,6,0,0"/>
-                        <TextBlock Text="{Binding ObservedKeys, StringFormat='{}Teclas observadas: {0}'}"
-                                   Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="360">
+                <StackPanel>
+                    <TextBlock Text="{Binding TestInstruction}" Foreground="{DynamicResource TextSecondaryBrush}"
+                               TextWrapping="Wrap" Margin="0,0,0,10"/>
+                    <Border x:Name="KeyboardCaptureTarget"
+                            Visibility="{Binding IsTestingKeyboard, Converter={StaticResource BooleanToVisibilityConverter}}"
+                            Background="{DynamicResource BackgroundBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
+                            BorderThickness="1" CornerRadius="8" Padding="10" Focusable="True"
+                            MouseDown="KeyboardCaptureTarget_MouseDown"
+                            PreviewKeyDown="KeyboardCaptureTarget_PreviewKeyDown">
+                        <StackPanel>
+                            <TextBlock Text="Teclado — pulsa una tecla para iluminarla en verde"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold"/>
+                            <TextBox Text="Haz clic aquí y pulsa las teclas que quieras comprobar"
+                                     IsReadOnly="True" Focusable="False" IsTabStop="False"
+                                     Style="{StaticResource ModernTextBoxStyle}" Margin="0,8,0,4"/>
+                            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                                <ItemsControl ItemsSource="{Binding KeyboardRows}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <ItemsControl ItemsSource="{Binding}" Margin="0,2">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate><WrapPanel HorizontalAlignment="Center"/></ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Width="{Binding Width}" Height="34" Margin="2"
+                                                                BorderThickness="1" CornerRadius="5">
+                                                            <Border.Style>
+                                                                <Style TargetType="Border">
+                                                                    <Setter Property="Background" Value="{DynamicResource SurfaceElevatedBrush}"/>
+                                                                    <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsObserved}" Value="True">
+                                                                            <Setter Property="Background" Value="{DynamicResource SuccessBrush}"/>
+                                                                            <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Border.Style>
+                                                            <TextBlock Text="{Binding Label}" HorizontalAlignment="Center"
+                                                                       VerticalAlignment="Center" FontSize="11">
+                                                                <TextBlock.Style>
+                                                                    <Style TargetType="TextBlock">
+                                                                        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsObserved}" Value="True">
+                                                                                <Setter Property="Foreground" Value="{DynamicResource BackgroundBrush}"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                            </TextBlock>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                            <TextBlock Text="{Binding LastKey, StringFormat='{}Última tecla observada: {0}'}"
+                                       Foreground="{DynamicResource PrimaryBrush}" Margin="0,7,0,0"/>
+                            <TextBlock Text="{Binding ObservedKeys, StringFormat='{}Teclas observadas: {0}'}"
+                                       Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Visibility="{Binding IsTestingMouse, Converter={StaticResource BooleanToVisibilityConverter}}"
+                            Background="{DynamicResource BackgroundBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
+                            BorderThickness="1" CornerRadius="8" Padding="12"
+                            x:Name="MouseCaptureTarget"
+                            PreviewMouseDown="MouseCaptureTarget_PreviewMouseDown"
+                            PreviewMouseUp="MouseCaptureTarget_PreviewMouseUp"
+                            PreviewMouseMove="MouseCaptureTarget_PreviewMouseMove"
+                            PreviewMouseWheel="MouseCaptureTarget_PreviewMouseWheel">
+                        <StackPanel>
+                            <TextBlock Text="Mouse — botones y rueda interactivos"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold"
+                                       HorizontalAlignment="Center"/>
+                            <Grid Width="158" Height="218" Margin="0,10">
+                                <Border Background="{DynamicResource SurfaceElevatedBrush}"
+                                        BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="2"
+                                        CornerRadius="74"/>
+                                <Grid Margin="7,8,7,10">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="82"/>
+                                        <RowDefinition Height="*"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border x:Name="MouseLeftButtonIndicator" Grid.Row="0" Grid.Column="0"
+                                            BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                            BorderThickness="0,0,1,1" CornerRadius="62,0,0,0">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsLeftMouseButtonPressed}" Value="True">
+                                                        <Setter Property="Background" Value="{DynamicResource PrimaryBrush}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                    </Border>
+                                    <Border x:Name="MouseRightButtonIndicator" Grid.Row="0" Grid.Column="1"
+                                            BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                            BorderThickness="1,0,0,1" CornerRadius="0,62,0,0">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsRightMouseButtonPressed}" Value="True">
+                                                        <Setter Property="Background" Value="{DynamicResource PrimaryBrush}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                    </Border>
+                                    <Border Grid.Row="1" Grid.ColumnSpan="2" Background="{DynamicResource SurfaceBrush}"
+                                            CornerRadius="0,0,68,68"/>
+                                    <Border x:Name="MouseWheelIndicator" Grid.Row="0" Grid.ColumnSpan="2"
+                                            Width="24" Height="48" VerticalAlignment="Top" Margin="0,9,0,0"
+                                            BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"
+                                            CornerRadius="12">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{DynamicResource SurfaceElevatedBrush}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsMiddleMouseButtonPressed}" Value="True">
+                                                        <Setter Property="Background" Value="{DynamicResource PrimaryBrush}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                    </Border>
+                                    <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="SENSOR"
+                                               Foreground="{DynamicResource TextMutedBrush}" FontSize="9"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Grid>
+                            </Grid>
+                            <WrapPanel HorizontalAlignment="Center">
+                                <TextBlock Text="{Binding LeftClicks, StringFormat='{}Izquierdo: {0}'}"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" Margin="6,0"/>
+                                <TextBlock Text="{Binding RightClicks, StringFormat='{}Derecho: {0}'}"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" Margin="6,0"/>
+                                <TextBlock Text="{Binding MiddleClicks, StringFormat='{}Central: {0}'}"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" Margin="6,0"/>
+                                <TextBlock Text="{Binding WheelSteps, StringFormat='{}Rueda: {0}'}"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" Margin="6,0"/>
+                                <TextBlock Text="{Binding PointerMoves, StringFormat='{}Movimiento: {0}'}"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" Margin="6,0"/>
+                            </WrapPanel>
+                            <TextBlock Text="Mueve el puntero sobre el dibujo para verificar que también se detecta movimiento."
+                                       Foreground="{DynamicResource TextMutedBrush}" FontSize="11"
+                                       TextWrapping="Wrap" HorizontalAlignment="Center" Margin="0,7,0,0"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Visibility="{Binding IsTestingScreen, Converter={StaticResource BooleanToVisibilityConverter}}"
+                            Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
+                            BorderThickness="1" CornerRadius="8" Padding="12">
+                        <TextBlock Text="La prueba de color se abrió a pantalla completa. Al terminar, indica si viste blanco, negro, rojo, verde y azul."
+                                   Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                    </Border>
+                    <Border Visibility="{Binding IsTestingAudio, Converter={StaticResource BooleanToVisibilityConverter}}"
+                            Background="{DynamicResource BackgroundBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
+                            BorderThickness="1" CornerRadius="8" Padding="12">
+                        <StackPanel>
+                            <TextBlock Text="Prueba cada canal de la salida predeterminada por separado."
+                                       Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold"/>
+                            <Grid Margin="0,10,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Margin="0,0,5,0" Padding="10" CornerRadius="8"
+                                        BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="{DynamicResource SurfaceElevatedBrush}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsTestingLeftSpeaker}" Value="True">
+                                                    <Setter Property="Background" Value="{DynamicResource SuccessBrush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <TextBlock Text="◀  🔊" FontSize="28" Foreground="{DynamicResource TextPrimaryBrush}"
+                                                   HorizontalAlignment="Center"/>
+                                        <TextBlock Text="ALTAVOZ IZQUIERDO" FontSize="10" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center"/>
+                                        <Button x:Name="SpeakerLeftTestButton" Content="Probar izquierdo"
+                                                Command="{Binding PlayLeftSpeakerTestCommand}"
+                                                Style="{StaticResource SecondaryButtonStyle}" Margin="0,8,0,0"
+                                                IsEnabled="{Binding IsPlayingAudioTest, Converter={StaticResource InverseBooleanConverter}}"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="1" Margin="5,0,0,0" Padding="10" CornerRadius="8"
+                                        BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="{DynamicResource SurfaceElevatedBrush}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsTestingRightSpeaker}" Value="True">
+                                                    <Setter Property="Background" Value="{DynamicResource SuccessBrush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <TextBlock Text="🔊  ▶" FontSize="28" Foreground="{DynamicResource TextPrimaryBrush}"
+                                                   HorizontalAlignment="Center"/>
+                                        <TextBlock Text="ALTAVOZ DERECHO" FontSize="10" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center"/>
+                                        <Button x:Name="SpeakerRightTestButton" Content="Probar derecho"
+                                                Command="{Binding PlayRightSpeakerTestCommand}"
+                                                Style="{StaticResource SecondaryButtonStyle}" Margin="0,8,0,0"
+                                                IsEnabled="{Binding IsPlayingAudioTest, Converter={StaticResource InverseBooleanConverter}}"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <Button Content="Correcto" Command="{Binding MarkTestPassedCommand}"
+                                Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,0"
+                                IsEnabled="{Binding IsPlayingAudioTest, Converter={StaticResource InverseBooleanConverter}}"/>
+                        <Button Content="Falló" Command="{Binding MarkTestFailedCommand}"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                IsEnabled="{Binding IsPlayingAudioTest, Converter={StaticResource InverseBooleanConverter}}"/>
                     </StackPanel>
-                </Border>
-                <Border Visibility="{Binding IsTestingMouse, Converter={StaticResource BooleanToVisibilityConverter}}"
-                        Background="{DynamicResource BackgroundBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
-                        BorderThickness="1" CornerRadius="8" Padding="12"
-                        PreviewMouseDown="MouseCaptureTarget_PreviewMouseDown"
-                        PreviewMouseMove="MouseCaptureTarget_PreviewMouseMove"
-                        PreviewMouseWheel="MouseCaptureTarget_PreviewMouseWheel">
-                    <StackPanel>
-                        <TextBlock Text="Área de prueba del mouse — usa los botones y la rueda aquí"
-                                   Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold"/>
-                        <TextBlock Text="{Binding LeftClicks, StringFormat='{}Clics izquierdo: {0}'}"
-                                   Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,6,0,0"/>
-                        <TextBlock Text="{Binding RightClicks, StringFormat='{}Clics derecho: {0}'}"
-                                   Foreground="{DynamicResource TextSecondaryBrush}"/>
-                        <TextBlock Text="{Binding MiddleClicks, StringFormat='{}Clics centrales: {0}'}"
-                                   Foreground="{DynamicResource TextSecondaryBrush}"/>
-                        <TextBlock Text="{Binding WheelSteps, StringFormat='{}Eventos de rueda: {0}'}"
-                                   Foreground="{DynamicResource TextSecondaryBrush}"/>
-                        <TextBlock Text="{Binding PointerMoves, StringFormat='{}Movimientos detectados: {0}'}"
-                                   Foreground="{DynamicResource TextSecondaryBrush}"/>
-                    </StackPanel>
-                </Border>
-                <Border Visibility="{Binding IsTestingScreen, Converter={StaticResource BooleanToVisibilityConverter}}"
-                        Background="{Binding ScreenPatternBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
-                        BorderThickness="1" CornerRadius="8" Padding="12" MinHeight="90">
-                    <StackPanel>
-                        <TextBlock Text="Prueba visual de pantalla" Foreground="{DynamicResource TextSecondaryBrush}" FontWeight="SemiBold"/>
-                        <Button Content="Siguiente color" Command="{Binding NextScreenPatternCommand}"
-                                Style="{StaticResource SecondaryButtonStyle}" HorizontalAlignment="Left" Margin="0,8,0,0"/>
-                    </StackPanel>
-                </Border>
-                <Border Visibility="{Binding IsTestingAudio, Converter={StaticResource BooleanToVisibilityConverter}}"
-                        Background="{DynamicResource BackgroundBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
-                        BorderThickness="1" CornerRadius="8" Padding="12">
-                    <StackPanel>
-                        <TextBlock Text="Prueba de salida de audio predeterminada"
-                                   Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold"/>
-                        <Button Content="Reproducir tono" Command="{Binding PlayTestToneCommand}"
-                                Style="{StaticResource SecondaryButtonStyle}" HorizontalAlignment="Left" Margin="0,8,0,0"/>
-                    </StackPanel>
-                </Border>
-                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                    <Button Content="Correcto" Command="{Binding MarkTestPassedCommand}"
-                            Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,0"/>
-                    <Button Content="Falló" Command="{Binding MarkTestFailedCommand}"
-                            Style="{StaticResource SecondaryButtonStyle}"/>
                 </StackPanel>
-            </StackPanel>
+            </ScrollViewer>
         </Border>
 
         <Grid Grid.Row="3" Margin="0,0,0,12">

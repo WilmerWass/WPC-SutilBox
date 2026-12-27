@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -77,6 +78,42 @@ public class WpfUiAndBindingTests
                 Assert.NotNull(app.TryFindResource("DangerButtonStyle"));
                 Assert.NotNull(app.TryFindResource("SurfaceElevatedBrush"));
                 Assert.IsType<Grid>(new ProcessManagerView().Content);
+
+                var mouseViewModel = new PeripheralDiagnosticsViewModel(
+                    new EmptyPeripheralDiagnosticService(),
+                    new TestLogService());
+                mouseViewModel.TestTargets.Add(new PeripheralTestTarget { Category = "Mouse" });
+                mouseViewModel.TestTargets.Add(new PeripheralTestTarget { Category = "Teclado" });
+                mouseViewModel.TestTargets.Add(new PeripheralTestTarget { Category = "Audio" });
+                mouseViewModel.TestCategoryCommand.Execute("Mouse");
+                var mouseView = new PeripheralDiagnosticsView { DataContext = mouseViewModel };
+                var mouseTarget = Assert.IsType<Border>(mouseView.FindName("MouseCaptureTarget"));
+                Assert.IsType<Border>(mouseView.FindName("KeyboardCaptureTarget"));
+                Assert.IsType<System.Windows.Controls.Button>(mouseView.FindName("SpeakerLeftTestButton"));
+                Assert.IsType<System.Windows.Controls.Button>(mouseView.FindName("SpeakerRightTestButton"));
+                mouseTarget.RaiseEvent(new MouseButtonEventArgs(
+                    Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Middle)
+                {
+                    RoutedEvent = UIElement.PreviewMouseDownEvent
+                });
+                Assert.Equal(1, mouseViewModel.MiddleClicks);
+                Assert.True(mouseViewModel.IsMiddleMouseButtonPressed);
+                mouseTarget.RaiseEvent(new MouseButtonEventArgs(
+                    Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Middle)
+                {
+                    RoutedEvent = UIElement.PreviewMouseUpEvent
+                });
+                Assert.False(mouseViewModel.IsMiddleMouseButtonPressed);
+                mouseViewModel.TestCategoryCommand.Execute("Teclado");
+                mouseViewModel.RecordKey("A");
+                Assert.True(Assert.Single(mouseViewModel.KeyboardRows.SelectMany(row => row), key => key.Key == "A").IsObserved);
+                mouseView.Measure(new System.Windows.Size(1000, 650));
+                mouseView.Arrange(new Rect(0, 0, 1000, 650));
+                mouseView.UpdateLayout();
+                Assert.Equal(Visibility.Visible, Assert.IsType<Border>(mouseView.FindName("KeyboardCaptureTarget")).Visibility);
+                mouseViewModel.TestCategoryCommand.Execute("Audio");
+                mouseView.UpdateLayout();
+                Assert.True(mouseViewModel.IsTestingAudio);
 
                 var services = new ServiceCollection();
                 app.ConfigureServices(services);
@@ -198,7 +235,7 @@ public class WpfUiAndBindingTests
                 app.ChangeTheme(true);
                 content.UpdateLayout();
                 PumpDispatcher();
-                AssertTabHeaders<ConnectionsCenterView>(content, mainVm, AppSection.Periféricos, "Periféricos", "USB", "Red");
+                AssertTabHeaders<ConnectionsCenterView>(content, mainVm, AppSection.Periféricos, "Periféricos", "Almacenamiento USB", "Red");
                 AssertTabHeaders<PerformanceCenterView>(content, mainVm, AppSection.Rendimiento,
                     "Rendimiento", "Benchmark", "Editor de perfiles", "Zona Gamer", "Gestión de procesos", "Servicios de Windows");
                 AssertTabHeaders<ApplicationsCenterView>(content, mainVm, AppSection.Desinstalador,
@@ -344,6 +381,22 @@ public class WpfUiAndBindingTests
         };
         timer.Start();
         Dispatcher.PushFrame(frame);
+    }
+
+    private sealed class EmptyPeripheralDiagnosticService : IPeripheralDiagnosticService
+    {
+        public Task<IReadOnlyList<PeripheralDiagnostic>> GetDevicesAsync() =>
+            Task.FromResult<IReadOnlyList<PeripheralDiagnostic>>(Array.Empty<PeripheralDiagnostic>());
+
+        public Task<IReadOnlyList<UsbStorageDiagnostic>> GetUsbStorageDevicesAsync() =>
+            Task.FromResult<IReadOnlyList<UsbStorageDiagnostic>>(Array.Empty<UsbStorageDiagnostic>());
+    }
+
+    private sealed class TestLogService : ILogService
+    {
+        public void Info(string message) { }
+        public void Warn(string message) { }
+        public void Error(string message, Exception? ex = null) { }
     }
 
     private static void AssertTabHeaders<TCenter>(FrameworkElement root, MainViewModel viewModel, AppSection section, params string[] expectedHeaders)
