@@ -23,6 +23,25 @@ namespace Wpc_SutilBox.Tests;
 
 public class WpfUiAndBindingTests
 {
+    [Fact]
+    public void Keyboard_MapsSpanishEnyeAndUsesLargerKeys()
+    {
+        var viewModel = new PeripheralDiagnosticsViewModel(
+            new EmptyPeripheralDiagnosticService(),
+            new TestLogService());
+        viewModel.TestTargets.Add(new PeripheralTestTarget { Category = "Teclado" });
+        viewModel.TestCategoryCommand.Execute("Teclado");
+
+        var spanishEnyeKey = System.Windows.Input.KeyInterop.KeyFromVirtualKey(0xC0).ToString();
+        Assert.Equal("Oem3", spanishEnyeKey);
+        viewModel.RecordKey(spanishEnyeKey);
+
+        var enyeKey = Assert.Single(viewModel.KeyboardRows.SelectMany(row => row), key => key.Key == spanishEnyeKey);
+        Assert.Equal("Ñ", enyeKey.Label);
+        Assert.True(enyeKey.IsObserved);
+        Assert.Equal(48, enyeKey.Width);
+    }
+
     private sealed class BindingErrorListener : TraceListener
     {
         public List<string> Errors { get; } = new();

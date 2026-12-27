@@ -386,27 +386,27 @@ namespace Wpc_SutilBox.ViewModels
 
         private static ObservableCollection<ObservableCollection<PeripheralTestKey>> CreateKeyboardRows()
         {
-            static PeripheralTestKey Key(string key, string label, double width = 38) => new(key, label, width);
+            static PeripheralTestKey Key(string key, string label, double width = 48) => new(key, label, width);
             return
             [
-                [Key("Escape", "Esc", 42), Key("F1", "F1"), Key("F2", "F2"), Key("F3", "F3"), Key("F4", "F4"),
+                [Key("Escape", "Esc", 52), Key("F1", "F1"), Key("F2", "F2"), Key("F3", "F3"), Key("F4", "F4"),
                  Key("F5", "F5"), Key("F6", "F6"), Key("F7", "F7"), Key("F8", "F8"), Key("F9", "F9"),
                  Key("F10", "F10"), Key("F11", "F11"), Key("F12", "F12")],
-                [Key("Oem3", "º"), Key("D1", "1"), Key("D2", "2"), Key("D3", "3"), Key("D4", "4"), Key("D5", "5"),
+                [Key("OemPipe", "°|"), Key("D1", "1"), Key("D2", "2"), Key("D3", "3"), Key("D4", "4"), Key("D5", "5"),
                  Key("D6", "6"), Key("D7", "7"), Key("D8", "8"), Key("D9", "9"), Key("D0", "0"),
-                 Key("OemMinus", "-"), Key("OemPlus", "+"), Key("Back", "Retroceso", 88)],
-                [Key("Tab", "Tab", 58), Key("Q", "Q"), Key("W", "W"), Key("E", "E"), Key("R", "R"), Key("T", "T"),
+                 Key("OemMinus", "-"), Key("OemPlus", "+"), Key("Back", "Retroceso", 110)],
+                [Key("Tab", "Tab", 72), Key("Q", "Q"), Key("W", "W"), Key("E", "E"), Key("R", "R"), Key("T", "T"),
                  Key("Y", "Y"), Key("U", "U"), Key("I", "I"), Key("O", "O"), Key("P", "P"),
-                 Key("OemOpenBrackets", "["), Key("OemCloseBrackets", "]"), Key("OemPipe", "\\")],
-                [Key("CapsLock", "Bloq Mayús", 76), Key("A", "A"), Key("S", "S"), Key("D", "D"), Key("F", "F"),
+                 Key("Oem1", "´"), Key("OemPlus", "+"), Key("OemQuestion", "}")],
+                [Key("CapsLock", "Bloq Mayús", 95), Key("A", "A"), Key("S", "S"), Key("D", "D"), Key("F", "F"),
                  Key("G", "G"), Key("H", "H"), Key("J", "J"), Key("K", "K"), Key("L", "L"),
-                 Key("OemSemicolon", ";"), Key("OemQuotes", "'"), Key("Return", "Entrar", 74)],
-                [Key("LeftShift", "Mayús", 92), Key("Z", "Z"), Key("X", "X"), Key("C", "C"), Key("V", "V"),
+                 Key("Oem3", "Ñ"), Key("OemQuotes", "{"), Key("Return", "Entrar", 92)],
+                [Key("LeftShift", "Mayús", 115), Key("Z", "Z"), Key("X", "X"), Key("C", "C"), Key("V", "V"),
                  Key("B", "B"), Key("N", "N"), Key("M", "M"), Key("OemComma", ","), Key("OemPeriod", "."),
-                 Key("OemQuestion", "/"), Key("RightShift", "Mayús", 92)],
-                [Key("LeftCtrl", "Ctrl", 54), Key("LWin", "Win", 44), Key("LeftAlt", "Alt", 48),
-                 Key("Space", "Espacio", 260), Key("RightAlt", "Alt Gr", 54), Key("RWin", "Win", 44),
-                 Key("Apps", "Menú", 46), Key("RightCtrl", "Ctrl", 54)]
+                 Key("OemQuestion", "/"), Key("RightShift", "Mayús", 115)],
+                [Key("LeftCtrl", "Ctrl", 68), Key("LWin", "Win", 55), Key("LeftAlt", "Alt", 60),
+                 Key("Space", "Espacio", 325), Key("RightAlt", "Alt Gr", 68), Key("RWin", "Win", 55),
+                 Key("Apps", "Menú", 58), Key("RightCtrl", "Ctrl", 68)]
             ];
         }
 
