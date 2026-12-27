@@ -44,7 +44,9 @@ namespace Wpc_SutilBox.ViewModels
         public async Task RunNetworkTestAsync()
         {
             if (IsBusy) return;
-            _testCts = new CancellationTokenSource();
+            var testCts = new CancellationTokenSource();
+            _testCts = testCts;
+            CancellationToken cancellationToken = testCts.Token;
             IsBusy = true;
             Progress = 0;
             StatusMessage = "Iniciando prueba de red...";
@@ -58,35 +60,39 @@ namespace Wpc_SutilBox.ViewModels
                 // Ping
                 StatusMessage = "Probando latencia (ping)...";
                 Progress = 10;
-                var pingMs = await _networkTestService.PingAsync("8.8.8.8", cancellationToken: _testCts.Token);
+                var pingMs = await _networkTestService.PingAsync("8.8.8.8", cancellationToken: cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
                 PingResult = pingMs.HasValue ? $"{pingMs.Value:F0} ms" : "Sin respuesta";
                 _logService.Info($"Ping: {PingResult}");
 
                 // DNS
                 StatusMessage = "Probando resolución DNS...";
                 Progress = 30;
-                var dns = await _networkTestService.ResolveDnsAsync("www.google.com", _testCts.Token);
+                var dns = await _networkTestService.ResolveDnsAsync("www.google.com", cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
                 DnsResult = $"{dns.Server} ({dns.Ms:F0} ms)";
                 _logService.Info($"DNS: {DnsResult}");
 
                 // Download
                 StatusMessage = "Probando velocidad de descarga...";
                 Progress = 50;
-                var dl = await _networkTestService.MeasureDownloadSpeedAsync(_testCts.Token);
+                var dl = await _networkTestService.MeasureDownloadSpeedAsync(cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
                 DownloadResult = dl.HasValue ? $"{dl.Value:F2} Mbps" : "No disponible";
                 _logService.Info($"Descarga: {DownloadResult}");
 
                 // Upload
                 StatusMessage = "Probando velocidad de subida...";
                 Progress = 75;
-                var ul = await _networkTestService.MeasureUploadSpeedAsync(_testCts.Token);
+                var ul = await _networkTestService.MeasureUploadSpeedAsync(cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
                 UploadResult = ul.HasValue ? $"{ul.Value:F2} Mbps" : "No disponible";
                 _logService.Info($"Subida: {UploadResult}");
 
                 Progress = 100;
                 StatusMessage = "Prueba de red completada.";
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 StatusMessage = "Prueba cancelada.";
             }
@@ -97,8 +103,9 @@ namespace Wpc_SutilBox.ViewModels
             }
             finally
             {
-                _testCts?.Dispose();
-                _testCts = null;
+                if (ReferenceEquals(_testCts, testCts))
+                    _testCts = null;
+                testCts.Dispose();
                 IsBusy = false;
             }
         }

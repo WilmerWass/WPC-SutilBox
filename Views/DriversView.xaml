@@ -28,15 +28,73 @@
                     </StackPanel>
                 </Border>
 
-                <DataGrid ItemsSource="{Binding DriversWithProblems}" AutoGenerateColumns="False"
-                          IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column">
-                    <DataGrid.Columns>
-                        <DataGridTextColumn Header="Dispositivo" Binding="{Binding Name}" Width="2*"/>
-                        <DataGridTextColumn Header="Estado" Binding="{Binding Status}" Width="*"/>
-                        <DataGridTextColumn Header="Identificador" Binding="{Binding DeviceId}" Width="2*"/>
-                        <DataGridTextColumn Header="Descripción" Binding="{Binding ErrorDescription}" Width="2*"/>
-                    </DataGrid.Columns>
-                </DataGrid>
+                <Grid>
+                    <DataGrid ItemsSource="{Binding DriversWithProblems}" AutoGenerateColumns="False"
+                              IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Dispositivo" Binding="{Binding Name}" Width="2*"/>
+                            <DataGridTextColumn Header="Estado" Binding="{Binding Status}" Width="*"/>
+                            <DataGridTextColumn Header="Identificador" Binding="{Binding DeviceId}" Width="2*"/>
+                            <DataGridTextColumn Header="Descripción" Binding="{Binding ErrorDescription}" Width="2*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
+                            BorderThickness="1" CornerRadius="8" Padding="12" VerticalAlignment="Top"
+                            Visibility="{Binding DriversWithProblems.Count, Converter={StaticResource InvertedIntToVisibilityConverter}}">
+                        <TextBlock Text="No se detectaron controladores con problemas."
+                                   Foreground="{DynamicResource TextSecondaryBrush}"/>
+                    </Border>
+                </Grid>
+
+                <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
+                        BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,20,0,0">
+                    <Expander IsExpanded="False">
+                        <Expander.Header>
+                            <StackPanel>
+                                <TextBlock Text="{Binding InformationalDeviceCount, StringFormat='{}Inventario PnP · {0} dispositivos sin prueba directa'}"
+                                           FontSize="14" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                <TextBlock Text="Dispositivos y estados informativos; no se ejecutan pruebas ficticias ni repetidas."
+                                           FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,3,0,0"/>
+                            </StackPanel>
+                        </Expander.Header>
+                        <StackPanel Margin="0,12,0,0">
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding InformationalSearchText, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="Buscar por nombre, categoría, fabricante, estado o identificador"
+                                         VerticalContentAlignment="Center" MinHeight="34" Margin="0,0,10,0"
+                                         Padding="10,5"/>
+                                <CheckBox Grid.Column="1" Content="Solo con problemas"
+                                          IsChecked="{Binding OnlyInformationalProblems}"
+                                          VerticalAlignment="Center" Margin="0,0,16,0"
+                                          Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBlock Grid.Column="2" VerticalAlignment="Center"
+                                           Text="{Binding FilteredInformationalDeviceCount, StringFormat='{}Mostrando {0}'}"
+                                           Foreground="{DynamicResource TextMutedBrush}" FontSize="11"/>
+                            </Grid>
+                            <DataGrid ItemsSource="{Binding InformationalDevicesView}" AutoGenerateColumns="False"
+                                      IsReadOnly="True" CanUserAddRows="False" CanUserSortColumns="True"
+                                      EnableRowVirtualization="True" EnableColumnVirtualization="True"
+                                      VirtualizingPanel.IsVirtualizing="True"
+                                      VirtualizingPanel.VirtualizationMode="Recycling"
+                                      ScrollViewer.CanContentScroll="True" RowHeight="40" Height="320"
+                                      HeadersVisibility="Column" SelectionMode="Single">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Categoría" Binding="{Binding Category}" Width="140"/>
+                                    <DataGridTextColumn Header="Dispositivo" Binding="{Binding Name}" Width="2*"/>
+                                    <DataGridTextColumn Header="Fabricante" Binding="{Binding Manufacturer}" Width="*"/>
+                                    <DataGridTextColumn Header="Estado PnP" Binding="{Binding Status}" Width="1.4*"/>
+                                    <DataGridTextColumn Header="Identificador" Binding="{Binding DeviceId}" Width="2*"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </StackPanel>
+                    </Expander>
+                </Border>
             </StackPanel>
         </ScrollViewer>
     </Grid>

@@ -12,6 +12,7 @@ namespace Wpc_SutilBox.Core;
 public sealed class SpaceTreemapPanel : WpfPanel
 {
     public const int MaxVisibleItems = 24;
+    private const double MinimumVisibleAreaShare = 0.0125;
 
     public SpaceTreemapPanel()
     {
@@ -55,6 +56,13 @@ public sealed class SpaceTreemapPanel : WpfPanel
         var visible = items.Take(MaxVisibleItems).ToList();
         foreach (var hidden in items.Skip(MaxVisibleItems))
             hidden.Element.Arrange(new WpfRect(0, 0, 0, 0));
+
+        double totalWeight = visible.Sum(x => x.Weight);
+        double minimumShare = Math.Min(MinimumVisibleAreaShare, 0.5 / visible.Count);
+        double proportionalShare = 1 - minimumShare * visible.Count;
+        visible = visible
+            .Select(x => (x.Element, Weight: minimumShare + proportionalShare * (x.Weight / totalWeight)))
+            .ToList();
 
         var bounds = new WpfRect(0, 0, finalSize.Width, finalSize.Height);
         Squarify(visible, bounds);

@@ -9,6 +9,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
@@ -17,24 +18,62 @@
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <StackPanel>
-                <TextBlock Text="DISPOSITIVOS Y ENTRADAS" FontSize="10" FontWeight="SemiBold"
-                           Foreground="#43D6E6" Margin="0,0,0,4"/>
-                <TextBlock Text="Periféricos y conexiones" FontSize="27" FontWeight="Bold"
+                <TextBlock Text="PRUEBAS DE HARDWARE" FontSize="10" FontWeight="SemiBold"
+                           Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,0,4"/>
+                <TextBlock Text="Periféricos" FontSize="27" FontWeight="Bold"
                            Foreground="{DynamicResource TextPrimaryBrush}"/>
-                <TextBlock Text="Detección y pruebas individuales aisladas según capacidades del dispositivo."
+                <TextBlock Text="Pruebas útiles, una por función; el inventario informativo está en Controladores."
                            Style="{StaticResource SubHeaderTextStyle}" Margin="0,6,12,0" TextWrapping="Wrap"/>
                 <TextBlock Text="{Binding StatusMessage}" Foreground="{DynamicResource TextMutedBrush}"
                            FontSize="11" Margin="0,3,12,0" TextWrapping="Wrap"/>
             </StackPanel>
             <Button Grid.Column="1" Content="Actualizar dispositivos" Command="{Binding RefreshCommand}"
-                    Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                    Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,0" VerticalAlignment="Center"
+                    IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}}"/>
             <Button Grid.Column="2" Content="Probar todo" Command="{Binding TestAllCommand}"
-                    Style="{StaticResource PrimaryButtonStyle}" VerticalAlignment="Center"/>
+                    Style="{StaticResource PrimaryButtonStyle}" VerticalAlignment="Center"
+                    IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}}"/>
+            <Button Grid.Column="3" Content="Controladores"
+                    Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                    CommandParameter="Drivers" Style="{StaticResource SecondaryButtonStyle}"
+                    Margin="8,0,0,0" VerticalAlignment="Center"/>
         </Grid>
 
-        <Border Grid.Row="1" Margin="0,0,0,12" Padding="16"
+        <Grid Grid.Row="1" Margin="0,0,0,10">
+            <ItemsControl ItemsSource="{Binding TestTargets}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource CardStyle}" Padding="14" Margin="0,0,10,10" Width="260">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                <TextBlock Text="{Binding Description}" Foreground="{DynamicResource TextSecondaryBrush}"
+                                           TextWrapping="Wrap" Margin="0,6,0,12"/>
+                                <Button Content="Iniciar prueba"
+                                        Command="{Binding DataContext.TestCategoryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding Category}"
+                                        Style="{StaticResource SecondaryButtonStyle}" HorizontalAlignment="Left"/>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Border Style="{StaticResource CardStyle}" Padding="14"
+                    Visibility="{Binding AvailableTestCount, Converter={StaticResource InvertedIntToVisibilityConverter}}">
+                <TextBlock Text="No se detectaron funciones que admitan una prueba interactiva. Usa Controladores para consultar el inventario informativo."
+                           Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+            </Border>
+        </Grid>
+
+        <Border Grid.Row="2" Margin="0,0,0,10" Padding="16"
                 Style="{StaticResource CardStyle}"
                 Visibility="{Binding IsTesting, Converter={StaticResource BooleanToVisibilityConverter}}">
             <StackPanel>
@@ -79,7 +118,7 @@
                         Background="{Binding ScreenPatternBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
                         BorderThickness="1" CornerRadius="8" Padding="12" MinHeight="90">
                     <StackPanel>
-                        <TextBlock Text="Prueba visual de pantalla" Foreground="#FF808080" FontWeight="SemiBold"/>
+                        <TextBlock Text="Prueba visual de pantalla" Foreground="{DynamicResource TextSecondaryBrush}" FontWeight="SemiBold"/>
                         <Button Content="Siguiente color" Command="{Binding NextScreenPatternCommand}"
                                 Style="{StaticResource SecondaryButtonStyle}" HorizontalAlignment="Left" Margin="0,8,0,0"/>
                     </StackPanel>
@@ -103,67 +142,11 @@
             </StackPanel>
         </Border>
 
-        <Grid Grid.Row="2" Margin="0,0,0,20">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="*"/>
-                <RowDefinition Height="Auto"/>
-            </Grid.RowDefinitions>
-            <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <Grid>
-                    <ItemsControl ItemsSource="{Binding Devices}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel/>
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border Style="{StaticResource CardStyle}" Width="370" Margin="0,0,10,10">
-                                    <Grid>
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="Auto"/>
-                                            <RowDefinition Height="Auto"/>
-                                            <RowDefinition Height="Auto"/>
-                                        </Grid.RowDefinitions>
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding Category}" Foreground="#43D6E6"
-                                                       FontSize="10" FontWeight="SemiBold"/>
-                                            <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextPrimaryBrush}"
-                                                       FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                                            <TextBlock Text="{Binding Manufacturer}" Foreground="{DynamicResource TextMutedBrush}"
-                                                       FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                                        </StackPanel>
-                                        <Border Grid.Row="1" Background="{DynamicResource SurfaceHoverBrush}"
-                                                CornerRadius="7" Padding="8,5" Margin="0,12,0,0">
-                                            <TextBlock Text="{Binding Status}" Foreground="{DynamicResource TextSecondaryBrush}"
-                                                       FontSize="11" TextWrapping="Wrap"/>
-                                        </Border>
-                                        <Button Grid.Row="2" Content="Probar dispositivo"
-                                                Command="{Binding DataContext.TestDeviceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                CommandParameter="{Binding}" Style="{StaticResource SecondaryButtonStyle}"
-                                                HorizontalAlignment="Left" Padding="10,5" Margin="0,12,0,0"/>
-                                    </Grid>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
-                            BorderThickness="1" CornerRadius="10" Padding="16" HorizontalAlignment="Stretch"
-                            VerticalAlignment="Top"
-                            Visibility="{Binding Devices.Count, Converter={StaticResource InvertedIntToVisibilityConverter}}">
-                        <StackPanel>
-                            <TextBlock Text="No hay dispositivos enumerados" FontSize="14" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextPrimaryBrush}"/>
-                            <TextBlock Text="Selecciona Actualizar dispositivos para consultar el equipo."
-                                       Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,5,0,0"/>
-                        </StackPanel>
-                    </Border>
-                </Grid>
-            </ScrollViewer>
-            <StackPanel Grid.Row="1" Margin="0,8,0,0">
-                <TextBlock Text="Las pruebas interactivas disponibles miden eventos de teclado/mouse recibidos por Windows, muestran patrones visuales y reproducen un tono por la salida de audio predeterminada. No identifican qué periférico físico generó cada evento; desconecta los demás para aislar uno. Otros dispositivos quedan enumerados y su estado PnP es informativo, no una prueba funcional."
+        <Grid Grid.Row="3" Margin="0,0,0,12">
+            <StackPanel Margin="0,8,0,0">
+                <TextBlock Text="Las pruebas de teclado y mouse observan eventos globales del equipo; no identifican un periférico físico concreto. Para dispositivos no comprobables, abre Controladores."
                            Foreground="{DynamicResource TextMutedBrush}" FontSize="11" TextWrapping="Wrap"/>
-                <ItemsControl ItemsSource="{Binding TestResults}" Margin="0,6,0,0">
+                <ItemsControl ItemsSource="{Binding TestResults}" Margin="0,4,0,0" MaxHeight="90">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <TextBlock Text="{Binding}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11"/>

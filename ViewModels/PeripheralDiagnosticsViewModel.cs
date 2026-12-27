@@ -30,14 +30,19 @@ namespace Wpc_SutilBox.ViewModels
         private int _pointerMoves;
         private int _screenPatternIndex;
         private string[] _testQueue = Array.Empty<string>();
+        private int _problemCount;
+        private int _informationalDeviceCount;
 
         private static readonly string[] ScreenPatterns =
         [
             "#FFFFFF", "#000000", "#FF0000", "#00FF00", "#0000FF", "#FFFFFF"
         ];
 
-        public ObservableCollection<PeripheralDiagnostic> Devices { get; } = new();
+        public ObservableCollection<PeripheralTestTarget> TestTargets { get; } = new();
         public ObservableCollection<string> TestResults { get; } = new();
+        public int AvailableTestCount => TestTargets.Count;
+        public int ProblemCount { get => _problemCount; private set => SetProperty(ref _problemCount, value); }
+        public int InformationalDeviceCount { get => _informationalDeviceCount; private set => SetProperty(ref _informationalDeviceCount, value); }
         public bool IsBusy { get => _isBusy; private set => SetProperty(ref _isBusy, value); }
         public bool IsTesting
         {
@@ -82,7 +87,7 @@ namespace Wpc_SutilBox.ViewModels
             new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(ScreenPatterns[_screenPatternIndex]));
         public ICommand RefreshCommand { get; }
         public ICommand TestAllCommand { get; }
-        public ICommand TestDeviceCommand { get; }
+        public ICommand TestCategoryCommand { get; }
         public ICommand MarkTestPassedCommand { get; }
         public ICommand MarkTestFailedCommand { get; }
         public ICommand NextScreenPatternCommand { get; }
@@ -94,7 +99,7 @@ namespace Wpc_SutilBox.ViewModels
             _logService = logService;
             RefreshCommand = new AsyncRelayCommand(_ => RefreshAsync());
             TestAllCommand = new RelayCommand(_ => StartAllTests());
-            TestDeviceCommand = new RelayCommand(device => StartDeviceTest(device as PeripheralDiagnostic));
+            TestCategoryCommand = new RelayCommand(category => StartCategoryTest(category as string));
             MarkTestPassedCommand = new RelayCommand(_ => CompleteTest(passed: true));
             MarkTestFailedCommand = new RelayCommand(_ => CompleteTest(passed: false));
             NextScreenPatternCommand = new RelayCommand(_ => AdvanceScreenPattern());
@@ -107,20 +112,26 @@ namespace Wpc_SutilBox.ViewModels
         {
             if (IsBusy) return;
             IsBusy = true;
-            StatusMessage = "Consultando todos los dispositivos Plug and Play...";
+            StatusMessage = "Preparando pruebas disponibles y el inventario informativo...";
             try
             {
                 var devices = await _service.GetDevicesAsync();
-                Devices.Clear();
-                foreach (var device in devices)
-                    Devices.Add(device);
+                TestTargets.Clear();
+                foreach (var category in devices
+                    .Where(device => device.SupportsInteractiveTest)
+                    .Select(device => device.Category)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(category => category, StringComparer.CurrentCultureIgnoreCase))
+                {
+                    TestTargets.Add(new PeripheralTestTarget { Category = category });
+                }
+                OnPropertyChanged(nameof(AvailableTestCount));
 
-                int issueCount = Devices.Count(device =>
-                    !device.Status.Equals("Correcto", StringComparison.OrdinalIgnoreCase)
-                    && !device.Status.Equals("OK", StringComparison.OrdinalIgnoreCase));
+                InformationalDeviceCount = devices.Count(device => !device.SupportsInteractiveTest);
+                ProblemCount = devices.Count(HasProblem);
 
-                StatusMessage = $"{Devices.Count} dispositivos enumerados por Windows · {issueCount} requieren revisión. " +
-                    "La consulta no instala controladores ni modifica el sistema.";
+                StatusMessage = $"{AvailableTestCount} pruebas interactivas disponibles · {ProblemCount} dispositivos con incidencias PnP. " +
+                    $"{InformationalDeviceCount} dispositivos informativos en Controladores; no se repiten pruebas por dispositivo.";
             }
             catch (Exception ex)
             {
@@ -169,11 +180,7 @@ namespace Wpc_SutilBox.ViewModels
 
         private void StartAllTests()
         {
-            var supported = Devices
-                .Select(device => device.Category)
-                .Where(IsTestSupported)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToArray();
+            var supported = TestTargets.Select(target => target.Category).ToArray();
             if (supported.Length == 0)
             {
                 StatusMessage = "Windows no detectó teclado, mouse, pantalla o audio que puedan probarse interactivamente.";
@@ -186,20 +193,19 @@ namespace Wpc_SutilBox.ViewModels
             StartCurrentTest();
         }
 
-        private void StartDeviceTest(PeripheralDiagnostic? device)
+        private void StartCategoryTest(string? category)
         {
-            if (device == null) return;
-            if (!IsTestSupported(device.Category))
+            if (string.IsNullOrWhiteSpace(category)
+                || !TestTargets.Any(target => string.Equals(target.Category, category, StringComparison.OrdinalIgnoreCase)))
             {
-                StatusMessage = $"«{device.Name}» está detectado, pero la prueba funcional solo cubre teclado, mouse, pantalla y salida de audio predeterminada. Su estado PnP permanece disponible en la tabla.";
+                StatusMessage = "La categoría seleccionada no tiene una prueba interactiva disponible.";
                 return;
             }
 
-            _testQueue = [device.Category];
+            _testQueue = [category];
             _testIndex = 0;
             _testAll = false;
             StartCurrentTest();
-            StatusMessage += " Windows no permite identificar qué dispositivo físico generó cada evento; desconecta los demás para aislar uno.";
         }
 
         private void StartCurrentTest()
@@ -274,10 +280,8 @@ namespace Wpc_SutilBox.ViewModels
             OnPropertyChanged(nameof(ScreenPatternBrush));
         }
 
-        private static bool IsTestSupported(string category) =>
-            category.Equals("Teclado", StringComparison.OrdinalIgnoreCase)
-            || category.Equals("Mouse", StringComparison.OrdinalIgnoreCase)
-            || category.Equals("Pantalla", StringComparison.OrdinalIgnoreCase)
-            || category.Equals("Audio", StringComparison.OrdinalIgnoreCase);
+        private static bool HasProblem(PeripheralDiagnostic device) =>
+            !device.Status.Equals("Correcto", StringComparison.OrdinalIgnoreCase)
+            && !device.Status.Equals("OK", StringComparison.OrdinalIgnoreCase);
     }
 }

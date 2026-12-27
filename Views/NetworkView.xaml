@@ -28,7 +28,8 @@
                             <TextBlock Text="{Binding UploadResult}" Foreground="{DynamicResource TextPrimaryBrush}"/>
                         </UniformGrid>
                         <StackPanel Orientation="Horizontal">
-                            <Button Content="Iniciar prueba" Command="{Binding RunTestCommand}" Style="{StaticResource PrimaryButtonStyle}"/>
+                            <Button Content="Iniciar prueba" Command="{Binding RunTestCommand}" Style="{StaticResource PrimaryButtonStyle}"
+                                    IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}}"/>
                             <Button Content="Cancelar" Command="{Binding CancelCommand}" Style="{StaticResource SecondaryButtonStyle}" Margin="8,0,0,0"
                                     Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                         </StackPanel>

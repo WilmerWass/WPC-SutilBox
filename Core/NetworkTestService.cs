@@ -88,15 +88,35 @@ namespace Wpc_SutilBox.Core
         {
             try
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 using var ping = new Ping();
                 var options = new PingOptions { DontFragment = true };
                 var buffer = new byte[32];
+                IPAddress? address = IPAddress.TryParse(host, out var parsedAddress)
+                    ? parsedAddress
+                    : null;
+                if (address is null)
+                {
+                    var addresses = await Dns.GetHostAddressesAsync(host, cancellationToken);
+                    if (addresses.Length == 0)
+                        return null;
+                    address = addresses[0];
+                }
 
-                var reply = await Task.Run(() => ping.Send(host, timeoutMs, buffer, options), cancellationToken);
+                var reply = await ping.SendPingAsync(
+                    address,
+                    TimeSpan.FromMilliseconds(timeoutMs),
+                    buffer,
+                    options,
+                    cancellationToken);
                 if (reply.Status == IPStatus.Success)
                 {
                     return reply.RoundtripTime;
                 }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception ex)
             {
@@ -109,6 +129,7 @@ namespace Wpc_SutilBox.Core
         {
             try
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var sw = System.Diagnostics.Stopwatch.StartNew();
 
                 string dnsServer = "No disponible";
@@ -125,10 +146,14 @@ namespace Wpc_SutilBox.Core
                     }
                 }
 
-                await Task.Run(() => Dns.GetHostEntry(domain), cancellationToken);
+                await Dns.GetHostEntryAsync(domain, cancellationToken);
                 sw.Stop();
 
                 return (dnsServer, sw.ElapsedMilliseconds);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception ex)
             {
@@ -141,6 +166,7 @@ namespace Wpc_SutilBox.Core
         {
             try
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 using var handler = new HttpClientHandler();
                 using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(15) };
 
@@ -157,6 +183,10 @@ namespace Wpc_SutilBox.Core
                     return Math.Round(mbps, 2);
                 }
             }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
             catch (Exception ex)
             {
                 _logService.Warn($"Download speed test failed: {ex.Message}");
@@ -168,6 +198,7 @@ namespace Wpc_SutilBox.Core
         {
             try
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 using var handler = new HttpClientHandler();
                 using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(15) };
 
@@ -175,7 +206,8 @@ namespace Wpc_SutilBox.Core
                 var url = "https://speed.cloudflare.com/__up";
                 var data = new byte[5000000];
 
-                await client.PostAsync(url, new ByteArrayContent(data), cancellationToken);
+                using var response = await client.PostAsync(url, new ByteArrayContent(data), cancellationToken);
+                response.EnsureSuccessStatusCode();
                 sw.Stop();
 
                 if (sw.ElapsedMilliseconds > 0)
@@ -184,6 +216,10 @@ namespace Wpc_SutilBox.Core
                     double mbps = (bytesPerMs * 8) / 1024.0 / 1024.0 * 1000.0;
                     return Math.Round(mbps, 2);
                 }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception ex)
             {

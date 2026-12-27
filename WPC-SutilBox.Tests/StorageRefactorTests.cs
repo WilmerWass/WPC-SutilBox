@@ -85,6 +85,98 @@ public sealed class StorageRefactorTests
         }
     });
 
+    [Fact]
+    public Task SpaceTreemapPanel_KeepsSmallFoldersVisibleBesideLargeFolder() =>
+        RunOnStaThread(() =>
+        {
+            const double panelWidth = 800;
+            const double panelHeight = 600;
+            var panel = new SpaceTreemapPanel();
+
+            for (int index = 0; index < 19; index++)
+            {
+                var folder = new DiskFolderEntry(
+                    $"Folder {index}",
+                    $@"C:\Folder{index}",
+                    DateTime.UtcNow,
+                    isProtected: false,
+                    isSystem: false,
+                    isReparsePoint: false)
+                {
+                    SizeBytes = index == 0 ? 1_000_000_000_000 : 1_000_000
+                };
+                panel.Children.Add(new System.Windows.Controls.Button { DataContext = folder });
+            }
+
+            panel.Measure(new System.Windows.Size(panelWidth, panelHeight));
+            panel.Arrange(new System.Windows.Rect(0, 0, panelWidth, panelHeight));
+
+            var smallFolderButtons = panel.Children
+                .Cast<System.Windows.Controls.Button>()
+                .Skip(1);
+
+            Assert.All(smallFolderButtons, button =>
+            {
+                Assert.True(button.RenderSize.Width >= 35, $"Small folder width was {button.RenderSize.Width}.");
+                Assert.True(button.RenderSize.Height >= 35, $"Small folder height was {button.RenderSize.Height}.");
+            });
+
+            return Task.CompletedTask;
+        });
+
+    [Fact]
+    public Task PeripheralDiagnosticsViewModel_GroupsSupportedTestsWithoutRepeatingDeviceRows() =>
+        RunOnStaThread(async () =>
+        {
+            var vm = new PeripheralDiagnosticsViewModel(
+                new TestPeripheralDiagnosticService(
+                [
+                    new PeripheralDiagnostic { Category = "Audio", Name = "Auriculares Bluetooth", Status = "Correcto" },
+                    new PeripheralDiagnostic { Category = "Audio", Name = "Altavoz USB", Status = "Error de dispositivo (código 43)" },
+                    new PeripheralDiagnostic { Category = "Teclado", Name = "Teclado USB", Status = "Correcto" },
+                    new PeripheralDiagnostic { Category = "USB", Name = "Controlador de concentrador", Status = "Correcto" },
+                    new PeripheralDiagnostic { Category = "Otros", Name = "Adaptador desconocido", Status = "Error de dispositivo (código 10)" }
+                ]),
+                new TestLogService());
+
+            await vm.RefreshAsync();
+
+            Assert.Equal(2, vm.AvailableTestCount);
+            Assert.Equal(2, vm.TestTargets.Count);
+            Assert.Single(vm.TestTargets, target => target.Category == "Audio");
+            Assert.Equal(2, vm.InformationalDeviceCount);
+            Assert.Equal(2, vm.ProblemCount);
+        });
+
+    [Fact]
+    public Task DriversViewModel_LoadsAndFiltersNonTestableDeviceInventory() =>
+        RunOnStaThread(async () =>
+        {
+            var vm = new DriversViewModel(
+                new TestDriverService(),
+                new TestPeripheralDiagnosticService(
+                [
+                    new PeripheralDiagnostic { Category = "Audio", Name = "Salida predeterminada", Status = "Correcto" },
+                    new PeripheralDiagnostic { Category = "USB", Name = "Controlador de concentrador", Status = "Correcto" },
+                    new PeripheralDiagnostic { Category = "Otros", Name = "Adaptador desconocido", Status = "Error de dispositivo (código 10)" }
+                ]),
+                new TestLogService());
+
+            await vm.LoadDriversAsync();
+
+            Assert.Equal(2, vm.InformationalDeviceCount);
+            Assert.Equal(2, vm.FilteredInformationalDeviceCount);
+
+            vm.OnlyInformationalProblems = true;
+            Assert.Equal(1, vm.FilteredInformationalDeviceCount);
+
+            vm.InformationalSearchText = "adaptador";
+            Assert.Equal(1, vm.FilteredInformationalDeviceCount);
+
+            vm.InformationalSearchText = "USB";
+            Assert.Equal(0, vm.FilteredInformationalDeviceCount);
+        });
+
     [Theory]
     [InlineData(@"C:\")]
     [InlineData(@"C:\Windows")]
@@ -309,6 +401,28 @@ public sealed class StorageRefactorTests
     {
         public Task<System.Collections.Generic.IEnumerable<DiskHealthInfo>> GetDiskHealthAsync() =>
             Task.FromResult<System.Collections.Generic.IEnumerable<DiskHealthInfo>>(Array.Empty<DiskHealthInfo>());
+    }
+
+    private sealed class TestPeripheralDiagnosticService(
+        System.Collections.Generic.IReadOnlyList<PeripheralDiagnostic> devices) : IPeripheralDiagnosticService
+    {
+        public Task<System.Collections.Generic.IReadOnlyList<PeripheralDiagnostic>> GetDevicesAsync() =>
+            Task.FromResult(devices);
+
+        public Task<System.Collections.Generic.IReadOnlyList<UsbStorageDiagnostic>> GetUsbStorageDevicesAsync() =>
+            Task.FromResult<System.Collections.Generic.IReadOnlyList<UsbStorageDiagnostic>>(Array.Empty<UsbStorageDiagnostic>());
+    }
+
+    private sealed class TestDriverService : IDriverService
+    {
+        public Task<(bool Success, string Message)> ExportDriversAsync(
+            string destinationPath,
+            IProgress<(int, string)> progress,
+            CancellationToken cancellationToken) =>
+            Task.FromResult((true, string.Empty));
+
+        public Task<System.Collections.Generic.List<DriverInfo>> GetDriversWithProblemsAsync() =>
+            Task.FromResult(new System.Collections.Generic.List<DriverInfo>());
     }
 
     private sealed class TestDialogService : IDialogService
