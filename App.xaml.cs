@@ -94,7 +94,12 @@ namespace Wpc_SutilBox
             services.AddSingleton<IBatteryService, BatteryService>();
             services.AddSingleton<IWingetService, WingetService>();
             services.AddSingleton<IDriverService, DriverService>();
-            services.AddSingleton<IDiskAnalyzerService, DiskAnalyzerService>();
+            services.AddSingleton<ISafeFileOperationsService, SafeFileOperationsService>();
+            services.AddSingleton<IDiskMapService, DiskMapService>();
+            services.AddSingleton<ICleanupWorkspaceService>(sp =>
+                new CleanupWorkspaceService(
+                    sp.GetRequiredService<ISafeFileOperationsService>(),
+                    sp.GetRequiredService<ILogService>()));
             services.AddSingleton<IStorageScanService, StorageScanService>();
             services.AddSingleton<ISystemScanService, SystemScanService>();
             services.AddSingleton<IHistoryService, HistoryService>();
@@ -105,18 +110,35 @@ namespace Wpc_SutilBox
                 services.AddSingleton<IWindows11CompatibilityService, Windows11CompatibilityService>();
                 services.AddSingleton<IPeripheralDiagnosticService, PeripheralDiagnosticService>();
             }
-            services.AddSingleton<IDuplicateFileService, DuplicateFileService>();
+            services.AddSingleton<IDuplicateFileService>(sp =>
+                new DuplicateFileService(
+                    sp.GetRequiredService<ILogService>(),
+                    DuplicateFileService.DefaultMaximumEntries,
+                    sp.GetRequiredService<ISafeFileOperationsService>()));
             services.AddSingleton<IBackupService, BackupService>();
             services.AddSingleton<IRestoreService, RestoreService>();
 
-            services.AddTransient<StorageViewModel>();
+            services.AddTransient<StorageViewModel>(sp =>
+                new StorageViewModel(
+                    sp.GetRequiredService<IStorageScanService>(),
+                    sp.GetRequiredService<IDiskHealthService>(),
+                    sp.GetRequiredService<ILogService>(),
+                    sp.GetRequiredService<IDiskMapService>(),
+                    sp.GetRequiredService<ISafeFileOperationsService>(),
+                    sp.GetRequiredService<IDialogService>()));
             services.AddTransient<ProfileEditorViewModel>();
             services.AddTransient<PcReviewViewModel>();   // Beta 1.2 — Revisar mi PC
             services.AddTransient<SmartScannerViewModel>(); // Escáner Inteligente
             services.AddTransient<DashboardViewModel>();
             services.AddTransient<DriversViewModel>();
             services.AddTransient<BatteryViewModel>();
-            services.AddTransient<CleanupViewModel>();
+            services.AddTransient<CleanupViewModel>(sp =>
+                new CleanupViewModel(
+                    sp.GetRequiredService<ISystemMaintenanceService>(),
+                    sp.GetRequiredService<IDialogService>(),
+                    sp.GetRequiredService<ILogService>(),
+                    sp.GetRequiredService<ICleanupWorkspaceService>(),
+                    sp.GetRequiredService<DuplicateFilesViewModel>()));
             services.AddTransient<StartupViewModel>();
             services.AddTransient<ProgramsViewModel>();
             services.AddTransient<RestorePointViewModel>();
@@ -337,13 +359,6 @@ namespace Wpc_SutilBox
                 var themeName = isDark ? "Theme.Dark.xaml" : "Theme.Light.xaml";
                 var uri = new Uri($"pack://application:,,,/SutilBox;component/Resources/{themeName}", UriKind.Absolute);
                 Resources.MergedDictionaries.Add(new ResourceDictionary { Source = uri });
-
-                if (isDark)
-                    Resources["SurfaceHoverColor"] = (Color)ColorConverter.ConvertFromString("#2A2A2A");
-                else
-                    Resources["SurfaceHoverColor"] = (Color)ColorConverter.ConvertFromString("#E5E7EB");
-
-                Resources["SurfaceHoverBrush"] = new SolidColorBrush((Color)Resources["SurfaceHoverColor"]);
             }
             catch { }
         }

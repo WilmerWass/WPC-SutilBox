@@ -4,126 +4,537 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              mc:Ignorable="d"
-             d:DesignHeight="600" d:DesignWidth="900">
-    <Grid Style="{StaticResource AnimatedViewStyle}">
+             d:DesignHeight="640" d:DesignWidth="980">
+    <UserControl.Resources>
+        <Style x:Key="SubModeButtonStyle" TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+            <Setter Property="Padding" Value="12,7"/>
+            <Setter Property="Margin" Value="0,0,8,6"/>
+        </Style>
+        <Style x:Key="SubModeActiveButtonStyle" TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
+            <Setter Property="Padding" Value="12,7"/>
+            <Setter Property="Margin" Value="0,0,8,6"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="0,6,0,0" MinWidth="0" MinHeight="0">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Margin="20,20,20,14">
-            <TextBlock Text="🧹 Liberar espacio" Style="{StaticResource HeaderTextStyle}"/>
-            <TextBlock Text="Solo se analizan temporales de tu perfil (.tmp, .temp y .cache); la limpieza requiere selección y confirmación."
-                       Style="{StaticResource SubHeaderTextStyle}" Margin="0,6,0,0" TextWrapping="Wrap"/>
+        <!-- 1. Cabecera y barra de submodos -->
+        <Grid Grid.Row="0" Margin="0,0,0,10">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <CheckBox Content="Enviar a Papelera (recomendado)"
+                              IsChecked="{Binding UseRecycleBin}"
+                              Style="{StaticResource PremiumCheckBoxStyle}"
+                              Margin="0,0,10,0"/>
+                    <Button Content="Cancelar" Command="{Binding CancelCommand}"
+                            IsEnabled="{Binding IsBusy}"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            Padding="12,6"/>
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock Text="LIMPIEZA Y OPTIMIZACIÓN DE ESPACIO" FontSize="10" FontWeight="SemiBold"
+                               Foreground="{DynamicResource PrimaryBrush}"/>
+                    <TextBlock Text="Limpieza segura y duplicados" FontSize="22" FontWeight="Bold"
+                               Foreground="{DynamicResource TextPrimaryBrush}"/>
+                    <TextBlock Text="{Binding DeleteModeLabel}" FontSize="12"
+                               Foreground="{DynamicResource TextSecondaryBrush}"/>
+                </StackPanel>
+            </DockPanel>
+
+            <WrapPanel Grid.Row="1">
+                <Button Content="Limpieza estándar" Command="{Binding SwitchSubModeCommand}" CommandParameter="Standard">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource SubModeButtonStyle}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsStandardMode}" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource SelectionBrush}"/>
+                                    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <Button Content="Modo experto y huérfanas" Command="{Binding SwitchSubModeCommand}" CommandParameter="Expert">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource SubModeButtonStyle}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsExpertMode}" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource SelectionBrush}"/>
+                                    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <Button Content="Descargas por antigüedad" Command="{Binding SwitchSubModeCommand}" CommandParameter="Downloads">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource SubModeButtonStyle}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsDownloadsMode}" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource SelectionBrush}"/>
+                                    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <Button Content="Archivos duplicados" Command="{Binding SwitchSubModeCommand}" CommandParameter="Duplicates">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource SubModeButtonStyle}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsDuplicatesMode}" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource SelectionBrush}"/>
+                                    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+            </WrapPanel>
+        </Grid>
+
+        <!-- Aviso si se desactivó Papelera -->
+        <Border Grid.Row="1" Background="{DynamicResource DangerSurfaceBrush}" BorderBrush="{DynamicResource DangerBrush}"
+                BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,8"
+                Visibility="{Binding IsPermanentDelete, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <TextBlock Text="⚠️ Borrado permanente activado: los archivos eliminados NO pasarán por la Papelera de reciclaje y requerirán doble confirmación."
+                       Foreground="{DynamicResource DangerBrush}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        </Border>
+
+        <!-- Estado y progreso -->
+        <StackPanel Grid.Row="2" Margin="0,0,0,8">
+            <TextBlock Text="{Binding StatusMessage}" Foreground="{DynamicResource TextSecondaryBrush}"
+                       FontSize="12" TextWrapping="Wrap"/>
+            <ProgressBar Height="3" IsIndeterminate="True" Margin="0,6,0,0"
+                         Foreground="{DynamicResource PrimaryBrush}"
+                         Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibilityConverter}}"/>
         </StackPanel>
 
-        <Border Grid.Row="1" Background="{DynamicResource SurfaceBrush}" CornerRadius="12"
-                Padding="16" Margin="20,0,20,14">
+        <!-- 2. Submodos -->
+        <Grid Grid.Row="3" MinWidth="0" MinHeight="0">
+
+            <!-- SUBMODO 1: LIMPIEZA ESTÁNDAR -->
+            <Grid Visibility="{Binding IsStandardMode, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0" Style="{StaticResource CardStyle}" Padding="14" Margin="0,0,0,10">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Margin="0,0,14,0">
+                            <TextBlock Text="Temporales de usuario y cachés seguras" FontSize="14" FontWeight="Bold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"/>
+                            <TextBlock Text="Analiza %LOCALAPPDATA%\Temp y cachés seguras autorizadas (DirectX, shaders GPU y miniaturas). No toca documentos ni contraseñas."
+                                       FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,3,0,8"/>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Detectados: " FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
+                                <TextBlock Text="{Binding CleanupCandidateCount, StringFormat={}{0:N0}}" FontSize="12" FontWeight="Bold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,12,0"/>
+                                <TextBlock Text="Total: " FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
+                                <TextBlock Text="{Binding FormattedEstimatedBytes}" FontSize="12" FontWeight="Bold"
+                                           Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,12,0"/>
+                                <TextBlock Text="Seleccionados: " FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
+                                <TextBlock Text="{Binding FormattedStandardSelectedBytes}" FontSize="12" FontWeight="Bold"
+                                           Foreground="{DynamicResource SuccessBrush}"/>
+                            </StackPanel>
+                        </StackPanel>
+                        <WrapPanel Grid.Column="1" VerticalAlignment="Center">
+                            <Button Content="Analizar temporales" Command="{Binding PreviewCommand}"
+                                    IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBoolConverter}}"
+                                    Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,6,4"/>
+                            <Button Content="Todo" Command="{Binding SelectAllStandardCommand}"
+                                    Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,6,4"/>
+                            <Button Content="Nada" Command="{Binding ClearStandardSelectionCommand}"
+                                    Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,6,4"/>
+                            <Button Content="Limpiar seleccionados" Command="{Binding CleanCheckedStandardCommand}"
+                                    Style="{StaticResource DangerButtonStyle}" Margin="0,0,0,4"/>
+                        </WrapPanel>
+                    </Grid>
+                </Border>
+
+                <DataGrid Grid.Row="1" x:Name="CleanupCandidatesGrid"
+                          ItemsSource="{Binding CleanupCandidates}"
+                          AutoGenerateColumns="False"
+                          CanUserAddRows="False"
+                          HeadersVisibility="Column"
+                          SelectionMode="Extended"
+                          SelectionUnit="FullRow"
+                          EnableRowVirtualization="True"
+                          EnableColumnVirtualization="True">
+                    <DataGrid.Columns>
+                        <DataGridCheckBoxColumn Header="Sel." Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="50"/>
+                        <DataGridTextColumn Header="Categoría" Binding="{Binding Category}" Width="165" IsReadOnly="True"/>
+                        <DataGridTextColumn Header="Archivo" Binding="{Binding DisplayName}" Width="170" IsReadOnly="True"/>
+                        <DataGridTextColumn Header="Tamaño" Binding="{Binding FormattedSize}" SortMemberPath="SizeBytes" Width="95" IsReadOnly="True"/>
+                        <DataGridTextColumn Header="Modificado" Binding="{Binding LastWriteTimeLocalDisplay}" SortMemberPath="LastWriteTimeUtc" Width="130" IsReadOnly="True"/>
+                        <DataGridTextColumn Header="Ruta" Binding="{Binding Path}" Width="2*" IsReadOnly="True"/>
+                        <DataGridTextColumn Header="Estado" Binding="{Binding ResultMessage}" Width="*" IsReadOnly="True"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+
+                <Expander Grid.Row="2" Header="Incidencias del análisis" Margin="0,6,0,0" MaxHeight="110"
+                          Visibility="{Binding HasPreviewIssues, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding PreviewIssues}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Foreground="{DynamicResource WarningBrush}" FontSize="11" TextTrimming="CharacterEllipsis">
+                                        <Run Text="{Binding Path, Mode=OneWay}"/>
+                                        <Run Text=" — "/>
+                                        <Run Text="{Binding Message, Mode=OneWay}"/>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Expander>
+            </Grid>
+
+            <!-- SUBMODO 2: MODO EXPERTO Y HUÉRFANAS -->
+            <Grid Visibility="{Binding IsExpertMode, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0" Background="{DynamicResource WarningSurfaceBrush}" BorderBrush="{DynamicResource WarningBrush}"
+                        BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,10">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Margin="0,0,14,0">
+                            <TextBlock Text="Modo experto (activación explícita · nada premarcado)" FontSize="13" FontWeight="Bold"
+                                       Foreground="{DynamicResource WarningBrush}"/>
+                            <TextBlock Text="Permite revisar %TEMP%, Windows\Temp, Prefetch (Windows regenera los archivos tras limpiar), logs/minidumps y posibles carpetas huérfanas con lista blanca estricta (protege WebView2, runtimes, SDKs y apps activas)."
+                                       FontSize="11" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                        </StackPanel>
+                        <ToggleButton Grid.Column="1" IsChecked="{Binding IsExpertModeEnabled}"
+                                      Style="{StaticResource ToggleSwitchStyle}" VerticalAlignment="Center"/>
+                    </Grid>
+                </Border>
+
+                <Border Grid.Row="1" Style="{StaticResource CardStyle}" Padding="12" Margin="0,0,0,10">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <WrapPanel Grid.Row="0" IsEnabled="{Binding IsExpertModeEnabled}">
+                            <CheckBox Content="%TEMP% completo" IsChecked="{Binding IncludeExpertUserTemp}"
+                                      Style="{StaticResource PremiumCheckBoxStyle}" Margin="0,0,14,4"/>
+                            <CheckBox Content="C:\Windows\Temp" IsChecked="{Binding IncludeWindowsTemp}"
+                                      Style="{StaticResource PremiumCheckBoxStyle}" Margin="0,0,14,4"/>
+                            <CheckBox Content="C:\Windows\Prefetch (se regenera)" IsChecked="{Binding IncludePrefetch}"
+                                      Style="{StaticResource PremiumCheckBoxStyle}" Margin="0,0,14,4"/>
+                            <CheckBox Content="Logs y crash dumps (WER / Minidumps)" IsChecked="{Binding IncludeLogsAndDumps}"
+                                      Style="{StaticResource PremiumCheckBoxStyle}" Margin="0,0,14,4"/>
+                            <CheckBox Content="Carpetas huérfanas (AppData / ProgramData)" IsChecked="{Binding IncludeOrphanFolders}"
+                                      Style="{StaticResource PremiumCheckBoxStyle}" Margin="0,0,0,4"/>
+                        </WrapPanel>
+
+                        <DockPanel Grid.Row="1" Margin="0,8,0,0">
+                            <WrapPanel DockPanel.Dock="Right">
+                                <Button Content="Analizar modo experto" Command="{Binding PreviewExpertCommand}"
+                                        Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,6,0"/>
+                                <Button Content="Todo" Command="{Binding SelectAllExpertCommand}"
+                                        Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,6,0"/>
+                                <Button Content="Nada" Command="{Binding ClearExpertSelectionCommand}"
+                                        Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,6,0"/>
+                                <Button Content="Limpiar seleccionados" Command="{Binding CleanExpertCommand}"
+                                        Style="{StaticResource DangerButtonStyle}"/>
+                            </WrapPanel>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="Detectado: " FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
+                                <TextBlock Text="{Binding FormattedExpertEstimatedBytes}" FontSize="12" FontWeight="Bold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,12,0"/>
+                                <TextBlock Text="Marcado: " FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
+                                <TextBlock Text="{Binding FormattedExpertSelectedBytes}" FontSize="12" FontWeight="Bold"
+                                           Foreground="{DynamicResource DangerBrush}"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Grid>
+                </Border>
+
+                <DataGrid Grid.Row="2" ItemsSource="{Binding ExpertCandidates}"
+                          AutoGenerateColumns="False"
+                          CanUserAddRows="False"
+                          HeadersVisibility="Column"
+                          EnableRowVirtualization="True"
+                          EnableColumnVirtualization="True">
+                    <DataGrid.Columns>
+                        <DataGridCheckBoxColumn Header="Sel." Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="50"/>
+                        <DataGridTextColumn Header="Categoría" Binding="{Binding Category}" Width="185" IsReadOnly="True"/>
+                        <DataGridTextColumn Header="Elemento" Binding="{Binding DisplayName}" Width="160" IsReadOnly="True"/>
+                        <DataGridTextColumn Header="Tamaño" Binding="{Binding FormattedSize}" SortMemberPath="SizeBytes" Width="90" IsReadOnly="True"/>
+                        <DataGridTextColumn Header="Modificado" Binding="{Binding LastWriteTimeLocalDisplay}" SortMemberPath="LastWriteTimeUtc" Width="125" IsReadOnly="True"/>
+                        <DataGridTextColumn Header="Advertencia / Aviso" Binding="{Binding WarningNote}" Width="1.6*" IsReadOnly="True"/>
+                        <DataGridTextColumn Header="Ruta" Binding="{Binding Path}" Width="2*" IsReadOnly="True"/>
+                        <DataGridTextColumn Header="Resultado" Binding="{Binding ResultMessage}" Width="*" IsReadOnly="True"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Grid>
+
+            <!-- SUBMODO 3: DESCARGAS POR ANTIGÜEDAD -->
+            <Grid Visibility="{Binding IsDownloadsMode, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0" Style="{StaticResource CardStyle}" Padding="14" Margin="0,0,0,10">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <DockPanel Grid.Row="0">
+                            <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                                <TextBlock Text="Más antiguos que:" VerticalAlignment="Center" Margin="0,0,8,0"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12"/>
+                                <ComboBox ItemsSource="{Binding DownloadsAgeOptions}"
+                                          SelectedValue="{Binding SelectedDownloadsAge}"
+                                          SelectedValuePath="Key" DisplayMemberPath="Value"
+                                          Style="{StaticResource ModernComboBoxStyle}"
+                                          Width="150" Padding="8,6" Margin="0,0,8,0"/>
+                                <Button Content="Vista previa" Command="{Binding PreviewDownloadsCommand}"
+                                        Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,6,0"/>
+                                <Button Content="Todo" Command="{Binding SelectAllDownloadsCommand}"
+                                        Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,6,0"/>
+                                <Button Content="Nada" Command="{Binding ClearDownloadsSelectionCommand}"
+                                        Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,6,0"/>
+                                <Button Content="Eliminar seleccionados" Command="{Binding CleanDownloadsCommand}"
+                                        Style="{StaticResource DangerButtonStyle}"/>
+                            </WrapPanel>
+
+                            <StackPanel Margin="0,0,12,0">
+                                <TextBlock Text="Carpeta de Descargas por antigüedad" FontSize="14" FontWeight="Bold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                <TextBlock Text="{Binding DownloadsFolderPath}" FontFamily="Consolas" FontSize="11"
+                                           Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </DockPanel>
+
+                        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="Archivos encontrados: " FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
+                            <TextBlock Text="{Binding DownloadsMatchCount, StringFormat={}{0:N0}}" FontSize="12" FontWeight="Bold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,14,0"/>
+                            <TextBlock Text="Espacio total en vista previa: " FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
+                            <TextBlock Text="{Binding FormattedDownloadsTotalBytes}" FontSize="12" FontWeight="Bold"
+                                       Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,14,0"/>
+                            <TextBlock Text="Seleccionado a liberar: " FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
+                            <TextBlock Text="{Binding FormattedDownloadsSelectedBytes}" FontSize="12" FontWeight="Bold"
+                                       Foreground="{DynamicResource SuccessBrush}"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <DataGrid Grid.Row="1" ItemsSource="{Binding DownloadsCandidates}"
+                          AutoGenerateColumns="False"
+                          CanUserAddRows="False"
+                          HeadersVisibility="Column"
+                          EnableRowVirtualization="True"
+                          EnableColumnVirtualization="True">
+                    <DataGrid.Columns>
+                        <DataGridCheckBoxColumn Header="Sel." Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="50"/>
+                        <DataGridTextColumn Header="Nombre" Binding="{Binding DisplayName}" Width="200" IsReadOnly="True"/>
+                        <DataGridTextColumn Header="Tamaño" Binding="{Binding FormattedSize}" SortMemberPath="SizeBytes" Width="95" IsReadOnly="True"/>
+                        <DataGridTextColumn Header="Última modificación" Binding="{Binding LastWriteTimeLocalDisplay}" SortMemberPath="LastWriteTimeUtc" Width="140" IsReadOnly="True"/>
+                        <DataGridTextColumn Header="Ruta" Binding="{Binding Path}" Width="2*" IsReadOnly="True"/>
+                        <DataGridTextColumn Header="Resultado" Binding="{Binding ResultMessage}" Width="*" IsReadOnly="True"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Grid>
+
+            <!-- SUBMODO 4: BUSCADOR DE ARCHIVOS DUPLICADOS -->
+            <Grid DataContext="{Binding Duplicates}"
+                  Visibility="{Binding DataContext.IsDuplicatesMode, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0" Style="{StaticResource CardStyle}" Padding="12" Margin="0,0,0,8">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <TextBox Grid.Row="0" Grid.Column="0" Text="{Binding SelectedFolder, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource ModernTextBoxStyle}" Margin="0,0,8,0"
+                                 ToolTip="Escribe o pega una carpeta para analizar duplicados"/>
+                        <Button Grid.Row="0" Grid.Column="1" Content="Elegir carpeta" Command="{Binding BrowseCommand}"
+                                Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,6,0"/>
+                        <Button Grid.Row="0" Grid.Column="2" Content="Añadir ubicación" Command="{Binding AddRootCommand}"
+                                IsEnabled="{Binding CanAddRoot}" Style="{StaticResource SecondaryButtonStyle}"/>
+
+                        <ScrollViewer Grid.Row="1" Grid.ColumnSpan="3" MaxHeight="74" Margin="0,8,0,8"
+                                      VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding RootPaths}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                                BorderThickness="1" CornerRadius="6" Padding="8,4" Margin="0,0,6,4">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding}" Foreground="{DynamicResource TextSecondaryBrush}"
+                                                           VerticalAlignment="Center" MaxWidth="460" TextTrimming="CharacterEllipsis"/>
+                                                <Button Content="×"
+                                                        Command="{Binding DataContext.RemoveRootCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                        CommandParameter="{Binding}"
+                                                        Style="{StaticResource SecondaryButtonStyle}"
+                                                        Padding="6,1" Margin="6,0,0,0"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+
+                        <DockPanel Grid.Row="2" Grid.ColumnSpan="3">
+                            <WrapPanel DockPanel.Dock="Right">
+                                <Button Content="Analizar duplicados" Command="{Binding ScanCommand}"
+                                        IsEnabled="{Binding CanScan}" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,6,0"/>
+                                <Button Content="Cancelar" Command="{Binding CancelCommand}"
+                                        IsEnabled="{Binding IsBusy}" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,6,0"/>
+                                <Button Content="Eliminar copias no conservadas" Command="{Binding DeleteNotKeptCommand}"
+                                        IsEnabled="{Binding CanDeleteNotKept}" Style="{StaticResource DangerButtonStyle}"/>
+                            </WrapPanel>
+                            <WrapPanel VerticalAlignment="Center">
+                                <TextBlock Text="Regla:" VerticalAlignment="Center" Margin="0,0,6,0"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12"/>
+                                <ComboBox ItemsSource="{Binding RetentionRuleOptions}"
+                                          SelectedValue="{Binding RetentionRule}"
+                                          SelectedValuePath="Key" DisplayMemberPath="Value"
+                                          Style="{StaticResource ModernComboBoxStyle}"
+                                          Width="185" Padding="8,5" Margin="0,0,12,0"/>
+                                <TextBlock VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextMutedBrush}">
+                                    <Run Text="Recuperable: "/>
+                                    <Run Text="{Binding FormattedRecoverableBytes, Mode=OneWay}" Foreground="{DynamicResource SuccessBrush}" FontWeight="Bold"/>
+                                    <Run Text=" (grupos: "/>
+                                    <Run Text="{Binding GroupCount, Mode=OneWay}"/>
+                                    <Run Text=")"/>
+                                </TextBlock>
+                            </WrapPanel>
+                        </DockPanel>
+                    </Grid>
+                </Border>
+
+                <StackPanel Grid.Row="1" Margin="0,0,0,6">
+                    <TextBlock Text="{Binding StatusMessage}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" TextWrapping="Wrap"/>
+                    <ProgressBar Height="3" IsIndeterminate="True" Margin="0,4,0,0"
+                                 Foreground="{DynamicResource PrimaryBrush}"
+                                 Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                </StackPanel>
+
+                <DataGrid Grid.Row="2" ItemsSource="{Binding DuplicateFiles}"
+                          AutoGenerateColumns="False"
+                          CanUserAddRows="False"
+                          HeadersVisibility="Column"
+                          EnableRowVirtualization="True"
+                          EnableColumnVirtualization="True">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Grupo" Binding="{Binding GroupNumber}" Width="58" IsReadOnly="True"/>
+                        <DataGridCheckBoxColumn Header="Conservar" Binding="{Binding Keep, UpdateSourceTrigger=PropertyChanged}" Width="82"/>
+                        <DataGridTextColumn Header="Archivo" Binding="{Binding FileName}" Width="160" IsReadOnly="True"/>
+                        <DataGridTextColumn Header="Tamaño" Binding="{Binding FormattedSize}" SortMemberPath="SizeBytes" Width="90" IsReadOnly="True"/>
+                        <DataGridTextColumn Header="Modificado" Binding="{Binding LastWriteTimeLocalDisplay}" SortMemberPath="LastWriteTimeUtc" Width="125" IsReadOnly="True"/>
+                        <DataGridTextColumn Header="SHA-256" Binding="{Binding Hash}" Width="150" IsReadOnly="True"/>
+                        <DataGridTextColumn Header="Ruta" Binding="{Binding Path}" Width="2*" IsReadOnly="True"/>
+                        <DataGridTextColumn Header="Estado" Binding="{Binding StatusMessage}" Width="*" IsReadOnly="True"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+
+                <Expander Grid.Row="3" Header="Incidencias y elementos omitidos" Margin="0,6,0,0" MaxHeight="110"
+                          Visibility="{Binding HasScanIssues, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding ScanIssues}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding}" Foreground="{DynamicResource WarningBrush}" FontSize="11" TextWrapping="Wrap" Margin="2,1"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Expander>
+            </Grid>
+        </Grid>
+
+        <!-- 3. Resumen final unificado de ejecución -->
+        <Border Grid.Row="4" Style="{StaticResource CardStyle}" Padding="12" Margin="0,10,0,0"
+                Visibility="{Binding HasLastSummary, Converter={StaticResource BooleanToVisibilityConverter}}">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-
-                <StackPanel Grid.Column="0" Margin="0,0,16,10">
-                    <TextBlock Text="ARCHIVOS REVISABLES" FontSize="10" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextMutedBrush}"/>
-                    <TextBlock Text="{Binding CleanupCandidateCount, StringFormat={}{0:N0}}"
-                               FontSize="24" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                </StackPanel>
-                <StackPanel Grid.Column="1" Margin="0,0,16,10">
-                    <TextBlock Text="ESPACIO ESTIMADO" FontSize="10" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextMutedBrush}"/>
-                    <TextBlock Text="{Binding FormattedEstimatedBytes}"
-                               FontSize="24" FontWeight="Bold" Foreground="{DynamicResource PrimaryBrush}"/>
-                </StackPanel>
-                <WrapPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right">
-                    <Button Content="Analizar temporales" Command="{Binding PreviewCommand}"
-                            IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBoolConverter}}"
-                            Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,8"/>
-                    <Button Content="Limpiar seleccionados" Command="{Binding CleanCommand}"
-                            CommandParameter="{Binding SelectedItems, ElementName=CleanupCandidatesGrid}"
-                            IsEnabled="{Binding CanClean}"
-                            Style="{StaticResource DangerButtonStyle}" Margin="0,0,0,8"
-                            ToolTip="Selecciona una o varias filas antes de limpiar"/>
-                    <Button Content="Cancelar" Command="{Binding CancelCommand}"
-                            IsEnabled="{Binding IsBusy}"
-                            Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,0,8"/>
+                <WrapPanel Grid.Row="0">
+                    <TextBlock Text="Resumen de limpieza · " FontWeight="Bold" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                    <TextBlock Text="Espacio liberado: " FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
+                    <TextBlock Text="{Binding LastSummary.FormattedBytesFreed}" FontSize="12" FontWeight="Bold"
+                               Foreground="{DynamicResource SuccessBrush}" Margin="0,0,12,0"/>
+                    <TextBlock Text="Eliminados: " FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
+                    <TextBlock Text="{Binding LastSummary.DeletedCount, StringFormat={}{0:N0}}" FontSize="12" FontWeight="Bold"
+                               Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,12,0"/>
+                    <TextBlock Text="Omitidos / Fallidos: " FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
+                    <TextBlock Text="{Binding LastSummary.OmittedTotal, StringFormat={}{0:N0}}" FontSize="12" FontWeight="Bold"
+                               Foreground="{DynamicResource WarningBrush}" Margin="0,0,12,0"/>
+                    <TextBlock Text="{Binding LastSummary.ModeLabel}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
                 </WrapPanel>
 
-                <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Text="{Binding StatusMessage}"
-                           Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
-                <ProgressBar Grid.Row="2" Grid.ColumnSpan="3" Height="3" IsIndeterminate="True"
-                             Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibilityConverter}}"
-                             Margin="0,8,0,0"/>
+                <Expander Grid.Row="1" Header="Detalle de elementos omitidos y motivo" Margin="0,6,0,0" MaxHeight="110"
+                          Visibility="{Binding HasLastSkippedItems, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding LastSummary.SkippedOrFailedItems}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock FontSize="11" Foreground="{DynamicResource WarningBrush}" TextTrimming="CharacterEllipsis">
+                                        <Run Text="{Binding Message, Mode=OneWay}" FontWeight="SemiBold"/>
+                                        <Run Text=" — "/>
+                                        <Run Text="{Binding Path, Mode=OneWay}"/>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Expander>
             </Grid>
         </Border>
-
-        <Grid Grid.Row="2" Margin="20,0,20,20">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="*"/>
-                <RowDefinition Height="Auto"/>
-            </Grid.RowDefinitions>
-            <DataGrid Grid.Row="0" x:Name="CleanupCandidatesGrid" ItemsSource="{Binding CleanupCandidates}" AutoGenerateColumns="False"
-                      IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
-                      SelectionMode="Extended" SelectionUnit="FullRow"
-                      Visibility="{Binding HasCleanupCandidates, Converter={StaticResource BooleanToVisibilityConverter}}">
-                <DataGrid.Columns>
-                    <DataGridTextColumn Header="Categoría" Binding="{Binding Category}" Width="150"/>
-                    <DataGridTextColumn Header="Ruta revisada" Binding="{Binding Path}" Width="*"/>
-                    <DataGridTextColumn Header="Tamaño estimado"
-                                        Binding="{Binding SizeBytes, Converter={StaticResource BytesToHumanReadableConverter}}"
-                                        Width="130"/>
-                    <DataGridTextColumn Header="Modificado" Binding="{Binding LastWriteTimeUtc, StringFormat={}{0:yyyy-MM-dd HH:mm:ss}}" Width="155"/>
-                    <DataGridTextColumn Header="Resultado" Binding="{Binding ResultMessage}" Width="2*"/>
-                </DataGrid.Columns>
-            </DataGrid>
-
-            <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}" CornerRadius="12" Padding="24">
-                <Border.Style>
-                    <Style TargetType="Border" BasedOn="{StaticResource AnimatedCardStyle}">
-                        <Setter Property="Visibility" Value="Visible"/>
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding HasCleanupCandidates}" Value="True">
-                                <Setter Property="Visibility" Value="Collapsed"/>
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </Border.Style>
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="520">
-                    <TextBlock Text="🧹" FontSize="36" HorizontalAlignment="Center" Margin="0,0,0,10"/>
-                    <TextBlock Text="Aún no hay archivos revisados" FontSize="18" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextPrimaryBrush}" TextAlignment="Center"/>
-                    <TextBlock Text="Analiza los temporales, selecciona una o varias filas y confirma la eliminación. No se vacía la Papelera ni se borran cachés de navegador o Windows Update."
-                               Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"
-                               TextAlignment="Center" Margin="0,8,0,0"/>
-                </StackPanel>
-            </Border>
-
-            <Expander Grid.Row="1" Header="Incidencias del análisis" Margin="0,8,0,0"
-                      MaxHeight="140" Visibility="{Binding HasPreviewIssues, Converter={StaticResource BooleanToVisibilityConverter}}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <ItemsControl ItemsSource="{Binding PreviewIssues}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <StackPanel Margin="4,2">
-                                    <TextBlock Text="{Binding Path}" Foreground="{DynamicResource TextSecondaryBrush}"
-                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}"/>
-                                    <TextBlock Text="{Binding Message}" Foreground="{DynamicResource WarningBrush}"
-                                               TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
-            </Expander>
-        </Grid>
     </Grid>
 </UserControl>

@@ -182,7 +182,22 @@ public class WpfUiAndBindingTests
                 Assert.Contains("Interfaz y experiencia", settingsLabels);
                 Assert.Contains("Módulos y barra lateral", settingsLabels);
                 AssertTabHeaders<DiskHealthView>(content, mainVm, AppSection.SaludDiscos,
-                    "Discos y espacio", "Unidades USB", "Explorador", "Limpieza segura", "Archivos duplicados");
+                    "Mapa del disco", "Limpieza");
+                var diskHealthView = FindVisualChild<DiskHealthView>(content);
+                Assert.NotNull(diskHealthView);
+                var diskTabs = diskHealthView!.FindName("ModuleTabs") as System.Windows.Controls.TabControl;
+                Assert.NotNull(diskTabs);
+                diskTabs!.SelectedIndex = 1;
+                content.UpdateLayout();
+                PumpDispatcher();
+                var cleanupView = FindVisualChild<CleanupView>(content);
+                Assert.NotNull(cleanupView);
+                app.ChangeTheme(false);
+                content.UpdateLayout();
+                PumpDispatcher();
+                app.ChangeTheme(true);
+                content.UpdateLayout();
+                PumpDispatcher();
                 AssertTabHeaders<ConnectionsCenterView>(content, mainVm, AppSection.Periféricos, "Periféricos", "USB", "Red");
                 AssertTabHeaders<PerformanceCenterView>(content, mainVm, AppSection.Rendimiento,
                     "Rendimiento", "Benchmark", "Editor de perfiles", "Zona Gamer", "Gestión de procesos", "Servicios de Windows");

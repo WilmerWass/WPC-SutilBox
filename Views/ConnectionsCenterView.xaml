@@ -2,7 +2,10 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:views="clr-namespace:Wpc_SutilBox.Views">
-    <TabControl x:Name="ModuleTabs" Background="Transparent" BorderThickness="0">
+    <TabControl x:Name="ModuleTabs"
+                Background="Transparent"
+                BorderThickness="0"
+                SelectedIndex="{Binding DataContext.ConnectionsTabIndex, RelativeSource={RelativeSource AncestorType=Window}, Mode=TwoWay}">
         <TabItem Header="Periféricos">
             <views:PeripheralDiagnosticsView DataContext="{Binding DataContext.PeripheralDiagnosticsViewModel, RelativeSource={RelativeSource AncestorType=Window}}"/>
         </TabItem>

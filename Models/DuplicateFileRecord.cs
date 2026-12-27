@@ -1,7 +1,9 @@
 using System;
-using System.ComponentModel;
-using System.Runtime.CompilerServices;
 using System.Collections.Generic;
+using System.ComponentModel;
+using System.IO;
+using System.Linq;
+using System.Runtime.CompilerServices;
 
 namespace Wpc_SutilBox.Models
 {
@@ -25,6 +27,7 @@ namespace Wpc_SutilBox.Models
         public int SkippedFiles => Count(DuplicateFileStatus.Skipped);
         public int FailedFiles => Count(DuplicateFileStatus.Failed);
         public int CancelledFiles => Count(DuplicateFileStatus.Cancelled);
+        public long BytesFreed { get; init; }
 
         private int Count(DuplicateFileStatus status) =>
             Files.Count(file => file.Status == status);
@@ -42,6 +45,12 @@ namespace Wpc_SutilBox.Models
         public string RootPath { get; init; } = string.Empty;
         public long SizeBytes { get; init; }
         public DateTime LastWriteTimeUtc { get; init; }
+        public string FileName => System.IO.Path.GetFileName(Path);
+        public string FormattedSize => DiskFolderEntry.FormatBytes(SizeBytes);
+        public string LastWriteTimeLocalDisplay => LastWriteTimeUtc == DateTime.MinValue
+            ? "—"
+            : LastWriteTimeUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
+
         public bool Keep
         {
             get => _keep;
@@ -51,6 +60,7 @@ namespace Wpc_SutilBox.Models
                 OnPropertyChanged(nameof(CanDelete));
             }
         }
+
         public bool CanDelete => !Keep && Status == DuplicateFileStatus.Pending;
         public DuplicateFileStatus Status { get => _status; private set => SetProperty(ref _status, value); }
         public string StatusMessage { get => _statusMessage; private set => SetProperty(ref _statusMessage, value); }
@@ -82,6 +92,7 @@ namespace Wpc_SutilBox.Models
         public IReadOnlyList<string> RootPaths { get; init; } = Array.Empty<string>();
         public IReadOnlyList<string> Errors { get; init; } = Array.Empty<string>();
         public int ScannedFiles { get; init; }
+        public int PartialHashedFiles { get; init; }
         public int HashedFiles { get; init; }
         public int SkippedItems { get; init; }
         public int DuplicateGroups { get; init; }

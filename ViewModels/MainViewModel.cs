@@ -62,6 +62,7 @@ namespace Wpc_SutilBox.ViewModels
         private string _applicationTitle = string.Empty;
         private AppSection _currentSection = AppSection.Dashboard;
         private int _diskHealthTabIndex;
+        private int _connectionsTabIndex;
         private double _cpuUsage;
         private double _ramUsage;
         private double? _cpuTempC;
@@ -322,6 +323,12 @@ namespace Wpc_SutilBox.ViewModels
         {
             get => _diskHealthTabIndex;
             set => SetProperty(ref _diskHealthTabIndex, value);
+        }
+
+        public int ConnectionsTabIndex
+        {
+            get => _connectionsTabIndex;
+            set => SetProperty(ref _connectionsTabIndex, value);
         }
 
         public string CurrentSectionTitle => CurrentSection switch
@@ -770,6 +777,12 @@ namespace Wpc_SutilBox.ViewModels
                     return;
 
                 DiskHealthTabIndex = AppSectionRoutes.GetStorageTabIndex(requestedSection);
+                ConnectionsTabIndex = AppSectionRoutes.GetConnectionsTabIndex(requestedSection);
+                if (requestedSection == AppSection.ArchivosDuplicados && CleanupViewModel != null)
+                    CleanupViewModel.ActiveSubMode = CleanupSubMode.Duplicates;
+                else if (requestedSection == AppSection.Limpieza && CleanupViewModel != null && CleanupViewModel.ActiveSubMode == CleanupSubMode.Duplicates)
+                    CleanupViewModel.ActiveSubMode = CleanupSubMode.Standard;
+
                 CurrentSection = targetSection;
                 WriteLog($"Navegando a la sección: {targetSection}");
                 await OnNavigatedToAsync(targetSection);
@@ -788,9 +801,8 @@ namespace Wpc_SutilBox.ViewModels
             switch (section)
             {
                 case AppSection.SaludDiscos when StorageViewModel != null:
+                    await StorageViewModel.EnsureInitialDirectoryLoadedAsync();
                     await StorageViewModel.RefreshDiskHealthAsync();
-                    if (UsbStorageViewModel != null)
-                        await UsbStorageViewModel.OnNavigatedToAsync();
                     break;
                 case AppSection.Dashboard when DashboardViewModel != null:
                     await DashboardViewModel.OnNavigatedToAsync();
@@ -825,8 +837,11 @@ namespace Wpc_SutilBox.ViewModels
                 case AppSection.CompatibilidadWin11 when Windows11CompatibilityViewModel != null:
                     await Windows11CompatibilityViewModel.OnNavigatedToAsync();
                     break;
-                case AppSection.Periféricos when PeripheralDiagnosticsViewModel != null:
-                    await PeripheralDiagnosticsViewModel.OnNavigatedToAsync();
+                case AppSection.Periféricos:
+                    if (PeripheralDiagnosticsViewModel != null)
+                        await PeripheralDiagnosticsViewModel.OnNavigatedToAsync();
+                    if (UsbStorageViewModel != null)
+                        await UsbStorageViewModel.OnNavigatedToAsync();
                     break;
                 case AppSection.CentralDeshacer when HistoryViewModel != null:
                     await HistoryViewModel.OnNavigatedToAsync();

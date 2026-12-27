@@ -15,7 +15,14 @@
     <Color x:Key="WarningColor">#B45309</Color>
     <Color x:Key="DangerColor">#B91C1C</Color>
     <Color x:Key="InfoColor">#2563EB</Color>
+    <Color x:Key="SuccessSurfaceColor">#DCFCE7</Color>
+    <Color x:Key="WarningSurfaceColor">#FEF3C7</Color>
+    <Color x:Key="DangerSurfaceColor">#FEE2E2</Color>
+    <Color x:Key="DangerButtonColor">#DC2626</Color>
+    <Color x:Key="DangerButtonHoverColor">#B91C1C</Color>
     <Color x:Key="SelectionColor">#332563EB</Color>
+    <Color x:Key="AccentGlowColor">#2563EB</Color>
+    <Color x:Key="CardShadowColor">#0F172A</Color>
     <SolidColorBrush x:Key="BackgroundBrush" Color="{StaticResource BackgroundColor}"/>
     <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource SurfaceColor}"/>
     <SolidColorBrush x:Key="SurfaceElevatedBrush" Color="{StaticResource SurfaceElevatedColor}"/>
@@ -34,5 +41,28 @@
     <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource WarningColor}"/>
     <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource DangerColor}"/>
     <SolidColorBrush x:Key="InfoBrush" Color="{StaticResource InfoColor}"/>
+    <SolidColorBrush x:Key="SuccessSurfaceBrush" Color="{StaticResource SuccessSurfaceColor}"/>
+    <SolidColorBrush x:Key="WarningSurfaceBrush" Color="{StaticResource WarningSurfaceColor}"/>
+    <SolidColorBrush x:Key="DangerSurfaceBrush" Color="{StaticResource DangerSurfaceColor}"/>
+    <SolidColorBrush x:Key="DangerButtonBrush" Color="{StaticResource DangerButtonColor}"/>
+    <SolidColorBrush x:Key="DangerButtonHoverBrush" Color="{StaticResource DangerButtonHoverColor}"/>
     <SolidColorBrush x:Key="SelectionBrush" Color="{StaticResource SelectionColor}"/>
+    <SolidColorBrush x:Key="GrayBrush" Color="#6B7280"/>
+    <SolidColorBrush x:Key="ErrorBrush" Color="{StaticResource DangerColor}"/>
+    <SolidColorBrush x:Key="AccentGlowBrush" Color="{StaticResource AccentGlowColor}"/>
+    <LinearGradientBrush x:Key="PrimaryGradientBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Offset="0" Color="#2563EB"/>
+        <GradientStop Offset="1" Color="#0284C7"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="CardGradientBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#FFFFFF"/>
+        <GradientStop Offset="1" Color="#FFFFFF"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="HeaderGradientBrush" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Offset="0" Color="#FFFFFF"/>
+        <GradientStop Offset="1" Color="#F8FAFC"/>
+    </LinearGradientBrush>
+    <DropShadowEffect x:Key="CardShadow" BlurRadius="12" ShadowDepth="2" Direction="270" Color="#0F172A" Opacity="0.08"/>
+    <DropShadowEffect x:Key="ButtonShadow" BlurRadius="8" ShadowDepth="2" Direction="270" Color="#2563EB" Opacity="0.16"/>
+    <DropShadowEffect x:Key="ActiveGlow" BlurRadius="10" ShadowDepth="0" Direction="0" Color="#2563EB" Opacity="0.24"/>
 </ResourceDictionary>

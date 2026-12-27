@@ -1,10 +1,14 @@
 using System;
+using System.Collections;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Data;
 using System.Windows.Input;
 using Microsoft.Win32;
 using Wpc_SutilBox.Core;
@@ -14,105 +18,157 @@ namespace Wpc_SutilBox.ViewModels;
 
 public sealed class StorageViewModel : ViewModelBase
 {
-    private const int MaximumTreemapItems = 20;
+    private const int MaxTreemapFolders = 24;
+    private const int AutoInUseProbeLimit = 250;
+
     private readonly IStorageScanService _scanService;
     private readonly IDiskHealthService _diskHealthService;
+    private readonly IDiskMapService _diskMapService;
+    private readonly ISafeFileOperationsService _safeOps;
+    private readonly IDialogService _dialogService;
     private readonly ILogService _logService;
-    private CancellationTokenSource? _scanCancellation;
+
+    private readonly Stack<string> _backHistory = new();
+    private CancellationTokenSource? _navigationCts;
+    private bool _hasLoadedInitialDirectory;
+    private bool _suppressVolumeNavigation;
+
     private StorageVolumeInfo? _selectedVolume;
     private string _selectedPath = string.Empty;
-    private bool _isScanning;
-    private string _statusMessage = "Selecciona una unidad o carpeta y comienza el análisis.";
-    private string _searchText = string.Empty;
-    private StorageSnapshot? _snapshot;
-    private StorageSnapshotNode? _currentDirectory;
-    private long _filesScanned;
-    private long _directoriesScanned;
-    private long _totalBytes;
-    private bool _isPartial;
-    private bool _isTruncated;
+    private string _activePath = string.Empty;
+    private string _addressBarText = string.Empty;
+    private string _statusMessage = "Navega por tus carpetas bajo demanda; no se escanea todo el disco al iniciar.";
+    private string _fileSearchText = string.Empty;
+    private string _selectedExtensionFilter = "Todas";
+    private FileSizeFilterOption _selectedSizeFilter = FileSizeFilterOption.All;
+
+    private bool _isLoadingDirectory;
+    private bool _isSizingFolders;
     private bool _isRefreshingDiskHealth;
     private string _diskHealthStatus = "La salud SMART todavía no se ha consultado.";
-    private bool _isDrawerVisible = true;
-    private readonly ObservableCollection<StorageDriveCard> _driveCards = new();
-    private readonly ObservableCollection<DiskTreemapBox> _treemapBoxes = new();
-    private readonly ObservableCollection<DiskItemRow> _itemRows = new();
-    private readonly ObservableCollection<PathSegment> _breadcrumbs = new();
+    private bool _useRecycleBin = true;
+    private bool _isActivePathProtected;
+    private string _activePathBlockReason = string.Empty;
+    private DiskFolderEntry? _targetedFolder;
+    private DiskFileEntry? _selectedFile;
+    private int _omittedCount;
+    private long _activeFoldersTotalBytes;
 
-    public StorageViewModel(IStorageScanService scanService, IDiskHealthService diskHealthService, ILogService logService)
+    public StorageViewModel(
+        IStorageScanService scanService,
+        IDiskHealthService diskHealthService,
+        ILogService logService,
+        IDiskMapService? diskMapService = null,
+        ISafeFileOperationsService? safeOps = null,
+        IDialogService? dialogService = null)
     {
         _scanService = scanService;
         _diskHealthService = diskHealthService;
         _logService = logService;
+        _safeOps = safeOps ?? new SafeFileOperationsService();
+        _diskMapService = diskMapService ?? new DiskMapService(_safeOps, logService);
+        _dialogService = dialogService ?? new DialogService();
+
         Volumes = new ObservableCollection<StorageVolumeInfo>(_scanService.GetVolumes());
+        DiskHealth = new ObservableCollection<DiskHealthInfo>();
+        DriveCards = new ObservableCollection<StorageDriveCard>();
+        Breadcrumbs = new ObservableCollection<PathBreadcrumbSegment>();
+        AllFolders = new ObservableCollection<DiskFolderEntry>();
+        TreemapFolders = new ObservableCollection<DiskFolderEntry>();
+        OverflowFolders = new ObservableCollection<DiskFolderEntry>();
+        LooseFiles = new ObservableCollection<DiskFileEntry>();
+        OmittedItems = new ObservableCollection<StorageScanError>();
+        AvailableExtensions = new ObservableCollection<string> { "Todas" };
+
+        LooseFilesView = CollectionViewSource.GetDefaultView(LooseFiles);
+        LooseFilesView.Filter = FilterLooseFile;
+
         if (Volumes.Count > 0)
         {
+            _suppressVolumeNavigation = true;
             SelectedVolume = Volumes[0];
-            SelectedPath = SelectedVolume.Name;
+            _suppressVolumeNavigation = false;
+            SelectedPath = Volumes[0].Name;
+            _activePath = Volumes[0].Name;
+            _addressBarText = Volumes[0].Name;
         }
-        Errors = new ObservableCollection<StorageScanError>();
-        DiskHealth = new ObservableCollection<DiskHealthInfo>();
-        ScanCommand = new AsyncRelayCommand(ScanAsync, () => !IsScanning && !string.IsNullOrWhiteSpace(SelectedPath));
-        CancelCommand = new RelayCommand(_ => _scanCancellation?.Cancel(), _ => IsScanning);
-        BrowseFolderCommand = new RelayCommand(BrowseFolder);
-        RefreshVolumesCommand = new RelayCommand(_ => RefreshVolumes(), _ => !IsScanning);
+
+        NavigateToAddressCommand = new AsyncRelayCommand(() => NavigateToAddressAsync(), () => !string.IsNullOrWhiteSpace(AddressBarText));
+        EnterFolderCommand = new AsyncRelayCommand(EnterFolderAsync, p => p is DiskFolderEntry);
+        SelectDriveCommand = new AsyncRelayCommand(SelectDriveAsync, p => p is StorageDriveCard or StorageVolumeInfo);
+        JumpBreadcrumbCommand = new AsyncRelayCommand(JumpBreadcrumbAsync, p => p is PathBreadcrumbSegment);
+        GoBackCommand = new AsyncRelayCommand(() => GoBackAsync(), () => CanGoBack);
+        GoUpCommand = new AsyncRelayCommand(() => GoUpAsync(), () => CanGoUp);
+        RefreshCommand = new AsyncRelayCommand(() => RefreshActivePathAsync());
+        CancelSizingCommand = new RelayCommand(() => _navigationCts?.Cancel(), () => IsSizingFolders);
+        BrowseFolderCommand = new AsyncRelayCommand(() => BrowseFolderAsync());
+        RefreshVolumesCommand = new RelayCommand(() => RefreshVolumes());
         RefreshDiskHealthCommand = new AsyncRelayCommand(RefreshDiskHealthAsync, () => !IsRefreshingDiskHealth);
-        EnterDirectoryCommand = new RelayCommand(EnterDirectory, parameter => parameter is StorageSnapshotNode { IsDirectory: true });
-        GoUpCommand = new RelayCommand(_ => GoUp(), _ => CurrentDirectory?.Parent != null);
-        OpenLocationCommand = new RelayCommand(OpenLocation);
-        SelectDriveCommand = new RelayCommand(SelectDrive);
-        JumpBreadcrumbCommand = new RelayCommand(JumpBreadcrumb);
-        ToggleDrawerCommand = new RelayCommand(_ => IsDrawerVisible = !IsDrawerVisible);
-        SelectBoxCommand = new RelayCommand(SelectBox);
-        ToggleCheckCommand = new RelayCommand(ToggleCheck);
-        ClearCheckedCommand = new RelayCommand(_ => ClearChecked());
+
+        TargetFolderForActionCommand = new RelayCommand(p => TargetedFolder = p as DiskFolderEntry);
+        ClearTargetFolderCommand = new RelayCommand(() => TargetedFolder = null);
+        DeleteFolderCommand = new AsyncRelayCommand(() => DeleteFolderAsync(), () => CanDeleteTargetFolder);
+
+        OpenFileLocationCommand = new RelayCommand(OpenFileLocation, p => p is DiskFileEntry || SelectedFile != null || !string.IsNullOrWhiteSpace(ActivePath));
+        OpenFolderInExplorerCommand = new RelayCommand(OpenFolderInExplorer);
+        MoveSelectedFilesCommand = new AsyncRelayCommand(MoveSelectedFilesAsync, p => HasMoveOrDeleteTargets(p));
+        DeleteSelectedFilesCommand = new AsyncRelayCommand(DeleteSelectedFilesAsync, p => HasMoveOrDeleteTargets(p));
+        ClearFileFiltersCommand = new RelayCommand(_ =>
+        {
+            FileSearchText = string.Empty;
+            SelectedExtensionFilter = "Todas";
+            SelectedSizeFilter = FileSizeFilterOption.All;
+        });
+
+        // Legacy command alias
+        ScanCommand = RefreshCommand;
+
         RebuildDriveCards();
         RebuildBreadcrumbs();
+        UpdateFolderProtectionState();
     }
 
     public ObservableCollection<StorageVolumeInfo> Volumes { get; }
-    public ObservableCollection<StorageScanError> Errors { get; }
     public ObservableCollection<DiskHealthInfo> DiskHealth { get; }
+    public ObservableCollection<StorageDriveCard> DriveCards { get; }
+    public ObservableCollection<PathBreadcrumbSegment> Breadcrumbs { get; }
+    public ObservableCollection<DiskFolderEntry> AllFolders { get; }
+    public ObservableCollection<DiskFolderEntry> TreemapFolders { get; }
+    public ObservableCollection<DiskFolderEntry> OverflowFolders { get; }
+    public ObservableCollection<DiskFileEntry> LooseFiles { get; }
+    public ICollectionView LooseFilesView { get; }
+    public ObservableCollection<StorageScanError> OmittedItems { get; }
+    public ObservableCollection<string> AvailableExtensions { get; }
+
+    public IReadOnlyList<KeyValuePair<FileSizeFilterOption, string>> SizeFilterOptions { get; } =
+    [
+        new(FileSizeFilterOption.All, "Cualquier tamaño"),
+        new(FileSizeFilterOption.Over1Mb, "Mayor de 1 MB"),
+        new(FileSizeFilterOption.Over10Mb, "Mayor de 10 MB"),
+        new(FileSizeFilterOption.Over100Mb, "Mayor de 100 MB"),
+        new(FileSizeFilterOption.Over1Gb, "Mayor de 1 GB")
+    ];
+
+    public ICommand NavigateToAddressCommand { get; }
+    public ICommand EnterFolderCommand { get; }
+    public ICommand SelectDriveCommand { get; }
+    public ICommand JumpBreadcrumbCommand { get; }
+    public ICommand GoBackCommand { get; }
+    public ICommand GoUpCommand { get; }
+    public ICommand RefreshCommand { get; }
     public ICommand ScanCommand { get; }
-    public ICommand CancelCommand { get; }
+    public ICommand CancelSizingCommand { get; }
     public ICommand BrowseFolderCommand { get; }
     public ICommand RefreshVolumesCommand { get; }
     public ICommand RefreshDiskHealthCommand { get; }
-    public ICommand EnterDirectoryCommand { get; }
-    public ICommand GoUpCommand { get; }
-    public ICommand OpenLocationCommand { get; }
-    public ICommand SelectDriveCommand { get; }
-    public ICommand JumpBreadcrumbCommand { get; }
-    public ICommand ToggleDrawerCommand { get; }
-    public ICommand SelectBoxCommand { get; }
-    public ICommand ToggleCheckCommand { get; }
-    public ICommand ClearCheckedCommand { get; }
-    public ObservableCollection<StorageDriveCard> DriveCards => _driveCards;
-    public ObservableCollection<DiskTreemapBox> TreemapBoxes => _treemapBoxes;
-    public ObservableCollection<DiskItemRow> ItemRows => _itemRows;
-    public ObservableCollection<PathSegment> Breadcrumbs => _breadcrumbs;
-    public bool IsDrawerVisible { get => _isDrawerVisible; set { if (SetProperty(ref _isDrawerVisible, value)) OnPropertyChanged(nameof(DrawerToggleLabel)); } }
-    public string DrawerToggleLabel => IsDrawerVisible ? "◫ Ocultar lista lateral" : "◫ Mostrar lista lateral";
-    public string CurrentFolderName
-    {
-        get
-        {
-            if (CurrentDirectory != null) return CurrentDirectory.Name;
-            var name = Path.GetFileName(SelectedPath.TrimEnd('\\'));
-            return string.IsNullOrWhiteSpace(name) ? SelectedPath : name;
-        }
-    }
-    public string CurrentFolderPath => CurrentDirectory?.Path ?? CurrentPath;
-    public long CurrentFolderSizeBytes => CurrentDirectory?.SizeBytes ?? 0;
-    public string CurrentFolderTotalText => CurrentDirectory is null ? "—" : FormatSize(CurrentFolderSizeBytes);
-    public string ItemsCountText => $"{ItemRows.Count} ítems";
-    public bool HasTreemapBoxes => TreemapBoxes.Count > 0;
-    public DiskTreemapBox? PrimaryBox => TreemapBoxes.FirstOrDefault();
-    public IReadOnlyList<DiskTreemapBox> SecondaryBoxes => TreemapBoxes.Skip(1).ToArray();
-    public bool HasSecondaryBoxes => TreemapBoxes.Count > 1;
-    public int CheckedCount => ItemRows.Count(row => row.IsChecked);
-    public bool HasCheckedItems => CheckedCount > 0;
-    public string CheckedSummary => $"{CheckedCount} {(CheckedCount == 1 ? "seleccionado" : "seleccionados")} · {FormatSize(ItemRows.Where(row => row.IsChecked).Sum(row => row.SizeBytes))}";
+    public ICommand TargetFolderForActionCommand { get; }
+    public ICommand ClearTargetFolderCommand { get; }
+    public ICommand DeleteFolderCommand { get; }
+    public ICommand OpenFileLocationCommand { get; }
+    public ICommand OpenFolderInExplorerCommand { get; }
+    public ICommand MoveSelectedFilesCommand { get; }
+    public ICommand DeleteSelectedFilesCommand { get; }
+    public ICommand ClearFileFiltersCommand { get; }
 
     public StorageVolumeInfo? SelectedVolume
     {
@@ -120,7 +176,14 @@ public sealed class StorageViewModel : ViewModelBase
         set
         {
             if (SetProperty(ref _selectedVolume, value) && value is not null)
-                SelectedPath = value.Name;
+            {
+                RebuildDriveCards();
+                if (!_suppressVolumeNavigation)
+                {
+                    SelectedPath = value.Name;
+                    _ = LoadDirectoryAsync(value.Name, pushHistory: true);
+                }
+            }
         }
     }
 
@@ -133,58 +196,93 @@ public sealed class StorageViewModel : ViewModelBase
             {
                 OnPropertyChanged(nameof(CurrentPath));
                 OnPropertyChanged(nameof(IsSnapshotStale));
-                CommandManager.InvalidateRequerySuggested();
-                if (Snapshot != null && IsSnapshotStale && !IsScanning)
-                    StatusMessage = $"La ruta seleccionada cambió; el snapshot mostrado sigue siendo de {Snapshot.RootPath}. Analiza para actualizarlo.";
             }
         }
     }
-    public bool IsScanning { get => _isScanning; private set { if (SetProperty(ref _isScanning, value)) { CommandManager.InvalidateRequerySuggested(); OnPropertyChanged(nameof(IsIdle)); } } }
-    public bool IsIdle => !IsScanning;
-    public string StatusMessage { get => _statusMessage; private set => SetProperty(ref _statusMessage, value); }
-    public string SearchText { get => _searchText; set { if (SetProperty(ref _searchText, value)) OnPropertyChanged(nameof(FilteredItems)); } }
-    public StorageSnapshot? Snapshot
+
+    public string ActivePath
     {
-        get => _snapshot;
+        get => _activePath;
         private set
         {
-            if (!SetProperty(ref _snapshot, value)) return;
-            OnPropertyChanged(nameof(HasSnapshot));
+            if (!SetProperty(ref _activePath, value)) return;
+            SelectedPath = value;
+            AddressBarText = value;
             OnPropertyChanged(nameof(CurrentPath));
-            OnPropertyChanged(nameof(IsSnapshotStale));
-        }
-    }
-    public bool HasSnapshot => Snapshot != null;
-    public bool IsSnapshotStale => Snapshot != null && !SnapshotMatchesSelectedPath();
-    public StorageSnapshotNode? CurrentDirectory
-    {
-        get => _currentDirectory;
-        private set
-        {
-            if (!SetProperty(ref _currentDirectory, value)) return;
-            OnPropertyChanged(nameof(CurrentPath));
-            OnPropertyChanged(nameof(Items));
-            OnPropertyChanged(nameof(FilteredItems));
-            OnPropertyChanged(nameof(TreemapItems));
-            OnPropertyChanged(nameof(HiddenTreemapItemCount));
-            OnPropertyChanged(nameof(CurrentDirectorySize));
-            RebuildTreemap();
-            RebuildItemRows();
+            OnPropertyChanged(nameof(ActiveFolderName));
+            OnPropertyChanged(nameof(CanGoUp));
             RebuildBreadcrumbs();
-            OnPropertyChanged(nameof(CurrentFolderName));
-            OnPropertyChanged(nameof(CurrentFolderPath));
-            OnPropertyChanged(nameof(CurrentFolderTotalText));
+            SyncSelectedVolumeFromPath(value);
+            UpdateFolderProtectionState();
             CommandManager.InvalidateRequerySuggested();
         }
     }
-    public string CurrentPath => CurrentDirectory?.Path ?? Snapshot?.RootPath ?? SelectedPath;
-    public long CurrentDirectorySize => CurrentDirectory?.SizeBytes ?? 0;
-    public bool IsTruncated { get => _isTruncated; private set => SetProperty(ref _isTruncated, value); }
-    public long FilesScanned { get => _filesScanned; private set => SetProperty(ref _filesScanned, value); }
-    public long DirectoriesScanned { get => _directoriesScanned; private set => SetProperty(ref _directoriesScanned, value); }
-    public long TotalBytes { get => _totalBytes; private set { if (SetProperty(ref _totalBytes, value)) OnPropertyChanged(nameof(FormattedTotalBytes)); } }
-    public string FormattedTotalBytes => FormatSize(TotalBytes);
-    public bool IsPartial { get => _isPartial; private set => SetProperty(ref _isPartial, value); }
+
+    public string AddressBarText
+    {
+        get => _addressBarText;
+        set
+        {
+            if (SetProperty(ref _addressBarText, value))
+                CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    public string CurrentPath => string.IsNullOrWhiteSpace(ActivePath) ? SelectedPath : ActivePath;
+    public string ActiveFolderName
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(ActivePath)) return "Sin seleccionar";
+            var trimmed = Path.TrimEndingDirectorySeparator(ActivePath);
+            var name = Path.GetFileName(trimmed);
+            return string.IsNullOrWhiteSpace(name) ? ActivePath : name;
+        }
+    }
+
+    public string StatusMessage { get => _statusMessage; private set => SetProperty(ref _statusMessage, value); }
+
+    public string FileSearchText
+    {
+        get => _fileSearchText;
+        set
+        {
+            if (SetProperty(ref _fileSearchText, value))
+                RefreshLooseFilesFilter();
+        }
+    }
+
+    public string SelectedExtensionFilter
+    {
+        get => _selectedExtensionFilter;
+        set
+        {
+            if (SetProperty(ref _selectedExtensionFilter, value))
+                RefreshLooseFilesFilter();
+        }
+    }
+
+    public FileSizeFilterOption SelectedSizeFilter
+    {
+        get => _selectedSizeFilter;
+        set
+        {
+            if (SetProperty(ref _selectedSizeFilter, value))
+                RefreshLooseFilesFilter();
+        }
+    }
+
+    public bool IsLoadingDirectory { get => _isLoadingDirectory; private set => SetProperty(ref _isLoadingDirectory, value); }
+    public bool IsSizingFolders
+    {
+        get => _isSizingFolders;
+        private set
+        {
+            if (SetProperty(ref _isSizingFolders, value))
+                CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
     public bool IsRefreshingDiskHealth
     {
         get => _isRefreshingDiskHealth;
@@ -194,266 +292,626 @@ public sealed class StorageViewModel : ViewModelBase
                 CommandManager.InvalidateRequerySuggested();
         }
     }
+
     public string DiskHealthStatus { get => _diskHealthStatus; private set => SetProperty(ref _diskHealthStatus, value); }
-    public IEnumerable<StorageSnapshotNode> Items => CurrentDirectory is { } directory
-        ? directory.Children
-        : Array.Empty<StorageSnapshotNode>();
-    public IEnumerable<StorageSnapshotNode> FilteredItems => string.IsNullOrWhiteSpace(SearchText)
-        ? Items
-        : Items.Where(item => item.Path.Contains(SearchText, StringComparison.OrdinalIgnoreCase));
-    public IReadOnlyList<StorageSnapshotNode> TreemapItems =>
-        CurrentDirectory?.Children.Take(MaximumTreemapItems).ToArray() ?? Array.Empty<StorageSnapshotNode>();
-    public int HiddenTreemapItemCount => Math.Max(0, (CurrentDirectory?.Children.Count ?? 0) - MaximumTreemapItems);
 
-    private bool SnapshotMatchesSelectedPath()
+    public bool UseRecycleBin
     {
-        if (Snapshot == null || string.IsNullOrWhiteSpace(SelectedPath)) return false;
-        try
+        get => _useRecycleBin;
+        set
         {
-            var selected = Path.GetFullPath(SelectedPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            var snapshotRoot = Path.GetFullPath(Snapshot.RootPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            return string.Equals(selected, snapshotRoot, StringComparison.OrdinalIgnoreCase);
-        }
-        catch (Exception)
-        {
-            return false;
+            if (SetProperty(ref _useRecycleBin, value))
+                OnPropertyChanged(nameof(IsPermanentDelete));
         }
     }
 
-    public void RefreshVolumes()
+    public bool IsPermanentDelete
     {
-        var selectedName = SelectedVolume?.Name;
-        Volumes.Clear();
-        foreach (var volume in _scanService.GetVolumes()) Volumes.Add(volume);
-        SelectedVolume = Volumes.FirstOrDefault(v => v.Name == selectedName) ?? Volumes.FirstOrDefault();
-        RebuildDriveCards();
+        get => !UseRecycleBin;
+        set => UseRecycleBin = !value;
     }
 
-    private void RebuildDriveCards()
+    public bool CanGoBack => _backHistory.Count > 0;
+    public bool CanGoUp
     {
-        _driveCards.Clear();
-        var systemRoot = Path.GetPathRoot(Environment.SystemDirectory) ?? string.Empty;
-        for (var i = 0; i < Volumes.Count; i++)
+        get
         {
-            var volume = Volumes[i];
-            var disk = i < DiskHealth.Count ? DiskHealth[i] : null;
-            _driveCards.Add(new StorageDriveCard(volume, disk, string.Equals(volume.Name, systemRoot, StringComparison.OrdinalIgnoreCase), ReferenceEquals(SelectedVolume, volume)));
+            if (string.IsNullOrWhiteSpace(ActivePath)) return false;
+            try { return Directory.GetParent(Path.TrimEndingDirectorySeparator(ActivePath)) != null; }
+            catch { return false; }
         }
     }
 
-    private void SelectDrive(object? parameter)
-    {
-        if (parameter is not StorageDriveCard card) return;
-        SelectedVolume = Volumes.FirstOrDefault(v => v.Name == card.Volume.Name);
-        SelectedPath = card.Volume.Name;
-        Snapshot = null;
-        CurrentDirectory = null;
-        RebuildDriveCards();
-        StatusMessage = $"Unidad seleccionada: {card.DisplayName}. Pulsa «Analizar unidad» para ver su mapa de espacio.";
-    }
+    public bool HasFolders => AllFolders.Count > 0;
+    public bool HasOverflowFolders => OverflowFolders.Count > 0;
+    public string OverflowFoldersSummary => $"Otras {OverflowFolders.Count:N0} carpetas menores (haz clic para entrar)";
+    public string ActiveFoldersTotalText => IsSizingFolders
+        ? $"~{DiskFolderEntry.FormatBytes(_activeFoldersTotalBytes)} (calculando…)"
+        : DiskFolderEntry.FormatBytes(_activeFoldersTotalBytes);
 
-    private void RebuildTreemap()
+    public DiskFolderEntry? TargetedFolder
     {
-        _treemapBoxes.Clear();
-        if (CurrentDirectory is { } directory)
+        get => _targetedFolder;
+        set
         {
-            var total = Math.Max(1L, directory.SizeBytes);
-            foreach (var child in directory.Children.OrderByDescending(c => c.SizeBytes).Take(MaximumTreemapItems))
-                _treemapBoxes.Add(new DiskTreemapBox(child, total));
-        }
-        OnPropertyChanged(nameof(HasTreemapBoxes));
-        OnPropertyChanged(nameof(PrimaryBox));
-        OnPropertyChanged(nameof(SecondaryBoxes));
-        OnPropertyChanged(nameof(HasSecondaryBoxes));
-    }
-
-    private void RebuildItemRows()
-    {
-        _itemRows.Clear();
-        if (CurrentDirectory is { } directory)
-        {
-            var total = Math.Max(1L, directory.SizeBytes);
-            foreach (var child in directory.Children.OrderByDescending(c => c.SizeBytes))
-                _itemRows.Add(new DiskItemRow(child, total, IsProtectedNode(child)));
-        }
-        OnPropertyChanged(nameof(ItemsCountText));
-        NotifyCheckedChanged();
-    }
-
-    private static bool IsProtectedNode(StorageSnapshotNode node)
-    {
-        var protectedRoots = new[]
-        {
-            Environment.GetFolderPath(Environment.SpecialFolder.Windows),
-            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86)
-        }.Where(p => !string.IsNullOrWhiteSpace(p));
-        var path = node.Path.TrimEnd('\\');
-        return protectedRoots.Any(root => path.Equals(root.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
-            || path.StartsWith(root.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase));
-    }
-
-    private void RebuildBreadcrumbs()
-    {
-        _breadcrumbs.Clear();
-        var chain = new List<StorageSnapshotNode>();
-        for (var node = CurrentDirectory; node != null; node = node.Parent)
-            chain.Add(node);
-        chain.Reverse();
-        if (chain.Count == 0)
-        {
-            var driveName = SelectedVolume?.Name ?? SelectedPath;
-            _breadcrumbs.Add(new PathSegment(driveName, driveName, null, true));
-            return;
-        }
-        for (var i = 0; i < chain.Count; i++)
-        {
-            var node = chain[i];
-            var name = node.Parent == null
-                ? (SelectedVolume is { } v ? $"Unidad {v.Name.TrimEnd('\\')}" : node.Name)
-                : node.Name;
-            _breadcrumbs.Add(new PathSegment(name, node.Path, node, i == chain.Count - 1));
+            if (SetProperty(ref _targetedFolder, value))
+            {
+                foreach (var f in AllFolders)
+                    f.IsSelectedForAction = ReferenceEquals(f, value);
+                UpdateFolderProtectionState();
+            }
         }
     }
 
-    private void JumpBreadcrumb(object? parameter)
+    public DiskFileEntry? SelectedFile
     {
-        if (parameter is PathSegment segment && segment.Node is { } node)
-            CurrentDirectory = node;
-    }
-
-    private void SelectBox(object? parameter)
-    {
-        foreach (var box in _treemapBoxes)
-            box.IsSelected = ReferenceEquals(box, parameter);
-    }
-
-    private void ToggleCheck(object? parameter)
-    {
-        if (parameter is DiskItemRow row && !row.IsProtected)
+        get => _selectedFile;
+        set
         {
-            row.IsChecked = !row.IsChecked;
-            NotifyCheckedChanged();
+            if (SetProperty(ref _selectedFile, value))
+            {
+                if (value is { IsProtected: false, IsInUse: false })
+                    value.IsInUse = _safeOps.IsFileInUse(value.FullPath);
+                CommandManager.InvalidateRequerySuggested();
+            }
         }
     }
 
-    private void ClearChecked()
+    public bool IsDeleteFolderBlocked { get => _isActivePathProtected; private set => SetProperty(ref _isActivePathProtected, value); }
+    public string DeleteFolderBlockedReason { get => _activePathBlockReason; private set => SetProperty(ref _activePathBlockReason, value); }
+    public bool CanDeleteTargetFolder => !IsDeleteFolderBlocked && !string.IsNullOrWhiteSpace(GetTargetFolderPathForDeletion());
+    public string DeleteFolderButtonLabel => TargetedFolder != null
+        ? $"Borrar carpeta ({TargetedFolder.Name})"
+        : $"Borrar carpeta ({ActiveFolderName})";
+
+    public int OmittedCount
     {
-        foreach (var row in _itemRows) row.IsChecked = false;
-        NotifyCheckedChanged();
+        get => _omittedCount;
+        private set
+        {
+            if (SetProperty(ref _omittedCount, value))
+            {
+                OnPropertyChanged(nameof(HasOmittedItems));
+                OnPropertyChanged(nameof(OmittedCounterText));
+            }
+        }
+    }
+    public bool HasOmittedItems => OmittedCount > 0;
+    public string OmittedCounterText => $"{OmittedCount:N0} elementos omitidos (acceso denegado / junctions / rutas largas)";
+
+    public int FilteredFilesCount => LooseFilesView.Cast<object>().Count();
+    public string FilteredFilesTotalSizeText => DiskFolderEntry.FormatBytes(LooseFilesView.Cast<DiskFileEntry>().Sum(f => f.SizeBytes));
+
+    // Legacy compatibility properties for existing code/tests
+    public StorageSnapshot? Snapshot => null;
+    public bool IsSnapshotStale => false;
+
+    public async Task EnsureInitialDirectoryLoadedAsync()
+    {
+        if (_hasLoadedInitialDirectory) return;
+        _hasLoadedInitialDirectory = true;
+
+        var initialPath = !string.IsNullOrWhiteSpace(ActivePath)
+            ? ActivePath
+            : Volumes.FirstOrDefault()?.Name ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+        if (!string.IsNullOrWhiteSpace(initialPath))
+            await LoadDirectoryAsync(initialPath, pushHistory: false);
     }
 
-    private void NotifyCheckedChanged()
+    public async Task NavigateToAddressAsync()
     {
-        OnPropertyChanged(nameof(CheckedCount));
-        OnPropertyChanged(nameof(HasCheckedItems));
-        OnPropertyChanged(nameof(CheckedSummary));
-    }
-
-    private void BrowseFolder()
-    {
-        var dialog = new OpenFolderDialog { Title = "Seleccionar carpeta para analizar", Multiselect = false };
-        if (dialog.ShowDialog() == true) SelectedPath = dialog.FolderName;
-    }
-
-    private void EnterDirectory(object? parameter)
-    {
-        if (parameter is not StorageSnapshotNode { IsDirectory: true } directory
-            || !ReferenceEquals(directory.Parent, CurrentDirectory))
+        var candidate = AddressBarText?.Trim().Trim('"') ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(candidate))
             return;
 
-        CurrentDirectory = directory;
+        var expanded = Environment.ExpandEnvironmentVariables(candidate);
+        await LoadDirectoryAsync(expanded, pushHistory: true);
     }
 
-    private void GoUp()
+    public async Task RefreshActivePathAsync()
     {
-        if (CurrentDirectory?.Parent is { } parent)
-            CurrentDirectory = parent;
+        RefreshVolumes();
+        if (!string.IsNullOrWhiteSpace(ActivePath))
+        {
+            _diskMapService.InvalidateCache(ActivePath);
+            await LoadDirectoryAsync(ActivePath, pushHistory: false);
+        }
+        await RefreshDiskHealthAsync();
     }
 
-    private void OpenLocation(object? parameter)
+    public async Task LoadDirectoryAsync(string targetPath, bool pushHistory)
     {
-        if (parameter is not StorageSnapshotNode node) return;
+        if (string.IsNullOrWhiteSpace(targetPath)) return;
+
+        string normalizedTarget;
         try
         {
+            normalizedTarget = Path.GetFullPath(_safeOps.ToDisplayPath(Environment.ExpandEnvironmentVariables(targetPath.Trim().Trim('"'))));
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"La ruta no es válida: {ex.Message}";
+            return;
+        }
+
+        if (!Directory.Exists(_safeOps.NormalizePathForIo(normalizedTarget)))
+        {
+            StatusMessage = $"No existe o no es accesible: {normalizedTarget}";
+            return;
+        }
+
+        if (pushHistory && !string.IsNullOrWhiteSpace(ActivePath)
+            && !string.Equals(Path.TrimEndingDirectorySeparator(ActivePath), Path.TrimEndingDirectorySeparator(normalizedTarget), StringComparison.OrdinalIgnoreCase))
+        {
+            _backHistory.Push(ActivePath);
+            OnPropertyChanged(nameof(CanGoBack));
+        }
+
+        _navigationCts?.Cancel();
+        _navigationCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _navigationCts = cts;
+        var token = cts.Token;
+
+        IsLoadingDirectory = true;
+        IsSizingFolders = false;
+        TargetedFolder = null;
+        SelectedFile = null;
+        StatusMessage = $"Abriendo {normalizedTarget}…";
+
+        try
+        {
+            var snapshot = await _diskMapService.LoadDirectoryAsync(normalizedTarget, token);
+            if (token.IsCancellationRequested) return;
+
+            _hasLoadedInitialDirectory = true;
+            ActivePath = snapshot.DirectoryPath;
+
+            AllFolders.Clear();
+            foreach (var folder in snapshot.Folders) AllFolders.Add(folder);
+
+            LooseFiles.Clear();
+            foreach (var file in snapshot.Files) LooseFiles.Add(file);
+
+            OmittedItems.Clear();
+            foreach (var omitted in snapshot.OmittedItems) OmittedItems.Add(omitted);
+            OmittedCount = snapshot.SkippedCount;
+
+            RebuildAvailableExtensions();
+            RefreshLooseFilesFilter();
+            RebuildTreemapSlices();
+            OnPropertyChanged(nameof(HasFolders));
+
+            StatusMessage = $"{AllFolders.Count:N0} carpetas y {LooseFiles.Count:N0} archivos sueltos en {ActivePath}.";
+
+            // Start asynchronous low-RAM subfolder size calculation & in-use probe
+            if (AllFolders.Any(f => f.IsSizing && !f.IsReparsePoint))
+            {
+                IsSizingFolders = true;
+                _ = MeasureFoldersInBackgroundAsync(AllFolders.ToArray(), token);
+            }
+
+            if (LooseFiles.Count > 0)
+            {
+                _ = _diskMapService.RefreshInUseFlagsAsync(LooseFiles.ToArray(), AutoInUseProbeLimit, token);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"No se pudo leer {normalizedTarget}: {ex.Message}";
+            _logService.Error($"Error cargando carpeta {normalizedTarget}", ex);
+        }
+        finally
+        {
+            IsLoadingDirectory = false;
+        }
+    }
+
+    private async Task MeasureFoldersInBackgroundAsync(IReadOnlyList<DiskFolderEntry> folders, CancellationToken token)
+    {
+        var lastUiTick = Environment.TickCount64;
+        var omittedGate = new object();
+
+        void OnFolderUpdated()
+        {
+            long now = Environment.TickCount64;
+            if (now - lastUiTick < 150) return;
+            lastUiTick = now;
+            var dispatcher = Application.Current?.Dispatcher;
+            if (dispatcher != null && !dispatcher.CheckAccess())
+                dispatcher.BeginInvoke(RebuildTreemapSlices);
+            else
+                RebuildTreemapSlices();
+        }
+
+        void OnOmitted(StorageScanError error)
+        {
+            lock (omittedGate)
+            {
+                var dispatcher = Application.Current?.Dispatcher;
+                void AddOnUi()
+                {
+                    OmittedCount++;
+                    if (OmittedItems.Count < 300)
+                        OmittedItems.Add(error);
+                }
+                if (dispatcher != null && !dispatcher.CheckAccess())
+                    dispatcher.BeginInvoke(AddOnUi);
+                else
+                    AddOnUi();
+            }
+        }
+
+        try
+        {
+            await _diskMapService.ComputeFolderSizesAsync(folders, OnFolderUpdated, OnOmitted, token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            if (!token.IsCancellationRequested)
+            {
+                var dispatcher = Application.Current?.Dispatcher;
+                void FinalizeUi()
+                {
+                    IsSizingFolders = false;
+                    RebuildTreemapSlices();
+                }
+                if (dispatcher != null && !dispatcher.CheckAccess())
+                    _ = dispatcher.BeginInvoke(FinalizeUi);
+                else
+                    FinalizeUi();
+            }
+        }
+    }
+
+    private void RebuildTreemapSlices()
+    {
+        var ordered = AllFolders
+            .OrderByDescending(f => f.SizeBytes)
+            .ThenBy(f => f.Name, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        long totalBytes = ordered.Sum(f => Math.Max(0, f.SizeBytes));
+        _activeFoldersTotalBytes = totalBytes;
+
+        foreach (var folder in ordered)
+        {
+            if (folder.IsReparsePoint)
+            {
+                folder.PercentOfParent = 0;
+                folder.SizeTier = TreemapSizeTier.Small;
+                continue;
+            }
+
+            if (folder.IsSizing && folder.SizeBytes == 0)
+            {
+                folder.PercentOfParent = 0;
+                folder.SizeTier = TreemapSizeTier.Computing;
+                continue;
+            }
+
+            double pct = totalBytes > 0 ? folder.SizeBytes * 100.0 / totalBytes : 0;
+            folder.PercentOfParent = pct;
+            folder.SizeTier = pct >= 35 || folder.SizeBytes >= 10L * 1024 * 1024 * 1024
+                ? TreemapSizeTier.VeryLarge
+                : pct >= 15 || folder.SizeBytes >= 1024L * 1024 * 1024
+                    ? TreemapSizeTier.Large
+                    : pct >= 4 || folder.SizeBytes >= 100L * 1024 * 1024
+                        ? TreemapSizeTier.Medium
+                        : TreemapSizeTier.Small;
+        }
+
+        TreemapFolders.Clear();
+        foreach (var f in ordered.Take(MaxTreemapFolders))
+            TreemapFolders.Add(f);
+
+        OverflowFolders.Clear();
+        foreach (var f in ordered.Skip(MaxTreemapFolders))
+            OverflowFolders.Add(f);
+
+        OnPropertyChanged(nameof(HasOverflowFolders));
+        OnPropertyChanged(nameof(OverflowFoldersSummary));
+        OnPropertyChanged(nameof(ActiveFoldersTotalText));
+    }
+
+    private Task EnterFolderAsync(object? parameter)
+    {
+        if (parameter is not DiskFolderEntry folder) return Task.CompletedTask;
+        if (folder.IsReparsePoint)
+        {
+            StatusMessage = $"«{folder.Name}» es un punto de reanálisis (junction) omitido para evitar bucles.";
+            return Task.CompletedTask;
+        }
+        return LoadDirectoryAsync(folder.FullPath, pushHistory: true);
+    }
+
+    private Task SelectDriveAsync(object? parameter)
+    {
+        var volume = parameter switch
+        {
+            StorageDriveCard card => card.Volume,
+            StorageVolumeInfo vol => vol,
+            _ => null
+        };
+        if (volume == null) return Task.CompletedTask;
+
+        _suppressVolumeNavigation = true;
+        SelectedVolume = Volumes.FirstOrDefault(v => string.Equals(v.Name, volume.Name, StringComparison.OrdinalIgnoreCase)) ?? volume;
+        _suppressVolumeNavigation = false;
+        RebuildDriveCards();
+        return LoadDirectoryAsync(volume.Name, pushHistory: true);
+    }
+
+    private Task JumpBreadcrumbAsync(object? parameter)
+    {
+        if (parameter is not PathBreadcrumbSegment segment || string.IsNullOrWhiteSpace(segment.FullPath))
+            return Task.CompletedTask;
+        return LoadDirectoryAsync(segment.FullPath, pushHistory: true);
+    }
+
+    private async Task GoBackAsync()
+    {
+        while (_backHistory.Count > 0)
+        {
+            var previous = _backHistory.Pop();
+            OnPropertyChanged(nameof(CanGoBack));
+            if (Directory.Exists(_safeOps.NormalizePathForIo(previous)))
+            {
+                await LoadDirectoryAsync(previous, pushHistory: false);
+                return;
+            }
+        }
+        OnPropertyChanged(nameof(CanGoBack));
+    }
+
+    private Task GoUpAsync()
+    {
+        if (string.IsNullOrWhiteSpace(ActivePath)) return Task.CompletedTask;
+        try
+        {
+            var parent = Directory.GetParent(Path.TrimEndingDirectorySeparator(ActivePath));
+            if (parent != null)
+                return LoadDirectoryAsync(parent.FullName, pushHistory: true);
+        }
+        catch { }
+        return Task.CompletedTask;
+    }
+
+    private async Task BrowseFolderAsync()
+    {
+        var dialog = new OpenFolderDialog { Title = "Seleccionar carpeta para explorar", Multiselect = false };
+        if (dialog.ShowDialog() == true && !string.IsNullOrWhiteSpace(dialog.FolderName))
+            await LoadDirectoryAsync(dialog.FolderName, pushHistory: true);
+    }
+
+    private void OpenFileLocation(object? parameter)
+    {
+        var file = parameter as DiskFileEntry ?? SelectedFile;
+        var targetPath = file?.FullPath ?? ActivePath;
+        if (string.IsNullOrWhiteSpace(targetPath)) return;
+
+        try
+        {
+            var args = file != null ? $"/select,\"{file.FullPath}\"" : $"\"{targetPath}\"";
             Process.Start(new ProcessStartInfo
             {
                 FileName = "explorer.exe",
-                Arguments = node.IsDirectory ? $"\"{node.Path}\"" : $"/select,\"{node.Path}\"",
+                Arguments = args,
                 UseShellExecute = true
             });
         }
         catch (Exception ex)
         {
             StatusMessage = $"No se pudo abrir la ubicación: {ex.Message}";
-            _logService.Error("Error al abrir una ubicación del análisis", ex);
+            _logService.Error("Error abriendo ubicación en Explorador", ex);
         }
     }
 
-    private async Task ScanAsync()
+    private void OpenFolderInExplorer(object? parameter)
     {
-        _scanCancellation?.Dispose();
-        _scanCancellation = new CancellationTokenSource();
-        var token = _scanCancellation.Token;
-        IsScanning = true;
-        IsPartial = false;
-        IsTruncated = false;
-        FilesScanned = 0;
-        DirectoriesScanned = 0;
-        TotalBytes = 0;
-        Errors.Clear();
-        StatusMessage = $"Analizando {SelectedPath}… El escaneo no modifica archivos.";
-
-        var progress = new Progress<StorageScanProgress>(value =>
-        {
-            FilesScanned = value.FilesScanned;
-            DirectoriesScanned = value.DirectoriesScanned;
-            StatusMessage = $"Analizando… {value.FilesScanned:N0} archivos y {value.DirectoriesScanned:N0} carpetas · {value.CurrentPath}";
-        });
+        var path = (parameter as DiskFolderEntry)?.FullPath ?? TargetedFolder?.FullPath ?? ActivePath;
+        if (string.IsNullOrWhiteSpace(path)) return;
 
         try
         {
-            var snapshot = await _scanService.ScanAsync(SelectedPath, progress, token);
-            Snapshot = snapshot;
-            CurrentDirectory = snapshot.Root;
-            foreach (var error in snapshot.Errors) Errors.Add(error);
-            FilesScanned = snapshot.FilesScanned;
-            DirectoriesScanned = snapshot.DirectoriesScanned;
-            TotalBytes = snapshot.TotalFileBytes;
-            IsPartial = snapshot.IsPartial;
-            IsTruncated = snapshot.IsTruncated;
-            StatusMessage = snapshot.IsCancelled
-                ? $"Análisis cancelado: {snapshot.FilesScanned:N0} archivos y {snapshot.Errors.Count:N0} incidencias."
-                : snapshot.IsTruncated
-                    ? $"Análisis parcial: límite de {snapshot.MaximumEntries:N0} entradas alcanzado; {snapshot.FilesScanned:N0} archivos encontrados."
-                    : snapshot.IsPartial
-                        ? $"Análisis parcial: {snapshot.FilesScanned:N0} archivos, {snapshot.Errors.Count:N0} incidencias de acceso/lectura."
-                        : $"Análisis completo: {snapshot.FilesScanned:N0} archivos en {snapshot.DirectoriesScanned:N0} carpetas.";
-        }
-        catch (OperationCanceledException)
-        {
-            StatusMessage = "Análisis cancelado.";
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "explorer.exe",
+                Arguments = $"\"{path}\"",
+                UseShellExecute = true
+            });
         }
         catch (Exception ex)
         {
-            StatusMessage = $"No se pudo analizar la ruta: {ex.Message}";
-            _logService.Error("Error al analizar almacenamiento", ex);
-        }
-        finally
-        {
-            IsScanning = false;
-            _scanCancellation?.Dispose();
-            _scanCancellation = null;
+            StatusMessage = $"No se pudo abrir la carpeta: {ex.Message}";
         }
     }
 
-    private static string FormatSize(long bytes)
+    private async Task MoveSelectedFilesAsync(object? parameter)
     {
-        string[] units = ["B", "KB", "MB", "GB", "TB"];
-        double size = bytes;
-        var unit = 0;
-        while (size >= 1024 && unit < units.Length - 1) { size /= 1024; unit++; }
-        return $"{size:0.##} {units[unit]}";
+        var targets = ResolveTargetFiles(parameter);
+        if (targets.Count == 0) return;
+
+        var protectedFiles = targets.Where(f => f.IsProtected).ToArray();
+        if (protectedFiles.Length == targets.Count)
+        {
+            await _dialogService.ShowMessage("Los archivos seleccionados pertenecen a rutas protegidas del sistema y no se pueden mover.", "Ruta protegida");
+            return;
+        }
+
+        var dialog = new OpenFolderDialog { Title = "Seleccionar carpeta de destino", Multiselect = false };
+        if (dialog.ShowDialog() != true || string.IsNullOrWhiteSpace(dialog.FolderName)) return;
+
+        string destinationDir = dialog.FolderName;
+        int moved = 0;
+        int skipped = 0;
+        var errors = new List<string>();
+
+        await Task.Run(() =>
+        {
+            foreach (var file in targets)
+            {
+                if (file.IsProtected)
+                {
+                    skipped++;
+                    errors.Add($"{file.Name}: ruta protegida.");
+                    continue;
+                }
+
+                if (_safeOps.MoveFile(file.FullPath, destinationDir, out _, out var reason))
+                    moved++;
+                else
+                {
+                    skipped++;
+                    errors.Add($"{file.Name}: {reason}");
+                }
+            }
+        });
+
+        _diskMapService.InvalidateCache(ActivePath);
+        _diskMapService.InvalidateCache(destinationDir);
+        await LoadDirectoryAsync(ActivePath, pushHistory: false);
+        StatusMessage = errors.Count == 0
+            ? $"Movidos {moved:N0} archivos a {destinationDir}."
+            : $"Movidos: {moved:N0} · Omitidos: {skipped:N0}. {string.Join(" | ", errors.Take(3))}";
+    }
+
+    private async Task DeleteSelectedFilesAsync(object? parameter)
+    {
+        var targets = ResolveTargetFiles(parameter);
+        if (targets.Count == 0) return;
+
+        var protectedCount = targets.Count(f => f.IsProtected);
+        var deletable = targets.Where(f => !f.IsProtected).ToArray();
+        if (deletable.Length == 0)
+        {
+            await _dialogService.ShowMessage("Los archivos seleccionados están en rutas protegidas del sistema y no se pueden eliminar.", "Ruta protegida");
+            return;
+        }
+
+        long totalBytes = deletable.Sum(f => f.SizeBytes);
+        bool hasSystemFiles = deletable.Any(f => f.IsSystem);
+        string warningExtra = hasSystemFiles ? "\n⚠️ Incluye archivos marcados con atributo de Sistema." : string.Empty;
+        string destinationText = UseRecycleBin ? "se enviarán a la Papelera de reciclaje" : "SE ELIMINARÁN PERMANENTEMENTE";
+
+        bool confirmed = await _dialogService.ShowConfirmation(
+            $"{deletable.Length:N0} archivo(s) ({DiskFolderEntry.FormatBytes(totalBytes)}) {destinationText}.{warningExtra}\n\n¿Deseas continuar?",
+            "Confirmar eliminación de archivos");
+        if (!confirmed) return;
+
+        if (!UseRecycleBin)
+        {
+            bool permanentConfirmed = await _dialogService.ShowConfirmation(
+                $"El borrado permanente no pasa por la Papelera y no se puede deshacer. ¿Eliminar definitivamente {deletable.Length:N0} archivo(s)?",
+                "Confirmación de borrado permanente");
+            if (!permanentConfirmed) return;
+        }
+
+        int deleted = 0;
+        int skipped = protectedCount;
+        long bytesFreed = 0;
+        var reasons = new List<string>();
+
+        await Task.Run(() =>
+        {
+            foreach (var file in deletable)
+            {
+                if (_safeOps.DeleteFile(file.FullPath, UseRecycleBin, out var reason))
+                {
+                    deleted++;
+                    bytesFreed += file.SizeBytes;
+                }
+                else
+                {
+                    skipped++;
+                    reasons.Add($"{file.Name}: {reason}");
+                    if (reason.Contains("uso", StringComparison.OrdinalIgnoreCase))
+                        file.IsInUse = true;
+                }
+            }
+        });
+
+        _diskMapService.InvalidateCache(ActivePath);
+        await LoadDirectoryAsync(ActivePath, pushHistory: false);
+        StatusMessage = $"Eliminados: {deleted:N0} ({DiskFolderEntry.FormatBytes(bytesFreed)}) · Omitidos: {skipped:N0}."
+                        + (reasons.Count > 0 ? $" Motivo: {string.Join(" | ", reasons.Take(3))}" : string.Empty);
+    }
+
+    private async Task DeleteFolderAsync()
+    {
+        var targetPath = GetTargetFolderPathForDeletion();
+        if (string.IsNullOrWhiteSpace(targetPath)) return;
+
+        if (_safeOps.IsCriticalSystemPath(targetPath, out var blockReason))
+        {
+            await _dialogService.ShowMessage(blockReason, "Carpeta crítica protegida");
+            UpdateFolderProtectionState();
+            return;
+        }
+
+        bool deletingActiveFolder = string.Equals(
+            Path.TrimEndingDirectorySeparator(targetPath),
+            Path.TrimEndingDirectorySeparator(ActivePath),
+            StringComparison.OrdinalIgnoreCase);
+
+        string destLabel = UseRecycleBin ? "Papelera de reciclaje" : "BORRADO PERMANENTE (sin Papelera)";
+        bool confirmed = await _dialogService.ShowConfirmation(
+            $"¿Seguro que deseas eliminar la carpeta?\n\nRuta: {targetPath}\nDestino: {destLabel}\n\nEsta acción afectará a todo su contenido.",
+            "Confirmar borrado de carpeta");
+        if (!confirmed) return;
+
+        if (!UseRecycleBin)
+        {
+            bool permanentConfirmed = await _dialogService.ShowConfirmation(
+                $"ADVERTENCIA FINAL: «{targetPath}» se borrará permanentemente sin pasar por la Papelera. ¿Confirmar?",
+                "Confirmar borrado permanente de carpeta");
+            if (!permanentConfirmed) return;
+        }
+
+        string? parentPath = null;
+        try { parentPath = Directory.GetParent(Path.TrimEndingDirectorySeparator(targetPath))?.FullName; }
+        catch { }
+
+        bool success = false;
+        string reason = string.Empty;
+        await Task.Run(() => success = _safeOps.DeleteDirectory(targetPath, UseRecycleBin, out reason));
+
+        if (!success)
+        {
+            StatusMessage = $"No se pudo borrar la carpeta: {reason}";
+            await _dialogService.ShowMessage(StatusMessage, "No se pudo borrar la carpeta");
+            return;
+        }
+
+        _diskMapService.InvalidateCache(targetPath);
+        _logService.Info($"Carpeta eliminada ({destLabel}): {targetPath}");
+
+        if (deletingActiveFolder && !string.IsNullOrWhiteSpace(parentPath) && Directory.Exists(parentPath))
+            await LoadDirectoryAsync(parentPath, pushHistory: false);
+        else
+            await LoadDirectoryAsync(ActivePath, pushHistory: false);
+
+        StatusMessage = $"Carpeta eliminada ({destLabel}): {targetPath}";
+    }
+
+    public void RefreshVolumes()
+    {
+        var selectedName = SelectedVolume?.Name;
+        Volumes.Clear();
+        foreach (var volume in _diskMapService.GetVolumes()) Volumes.Add(volume);
+
+        _suppressVolumeNavigation = true;
+        SelectedVolume = Volumes.FirstOrDefault(v => string.Equals(v.Name, selectedName, StringComparison.OrdinalIgnoreCase))
+                         ?? Volumes.FirstOrDefault();
+        _suppressVolumeNavigation = false;
+        RebuildDriveCards();
     }
 
     public async Task RefreshDiskHealthAsync()
@@ -471,7 +929,7 @@ public sealed class StorageViewModel : ViewModelBase
 
             DiskHealthStatus = DiskHealth.Count == 0
                 ? "Windows no devolvió discos físicos para consultar."
-                : $"{DiskHealth.Count} discos físicos consultados. «Sin datos SMART» significa que el dispositivo o controlador no expone esa información.";
+                : $"{DiskHealth.Count} discos físicos consultados.";
         }
         catch (Exception ex)
         {
@@ -483,6 +941,146 @@ public sealed class StorageViewModel : ViewModelBase
             IsRefreshingDiskHealth = false;
         }
     }
+
+    private void RebuildDriveCards()
+    {
+        DriveCards.Clear();
+        var systemRoot = Path.GetPathRoot(Environment.SystemDirectory) ?? string.Empty;
+        for (var i = 0; i < Volumes.Count; i++)
+        {
+            var volume = Volumes[i];
+            var disk = i < DiskHealth.Count ? DiskHealth[i] : null;
+            var isSelected = SelectedVolume != null && string.Equals(SelectedVolume.Name, volume.Name, StringComparison.OrdinalIgnoreCase);
+            DriveCards.Add(new StorageDriveCard(volume, disk, string.Equals(volume.Name, systemRoot, StringComparison.OrdinalIgnoreCase), isSelected));
+        }
+    }
+
+    private void RebuildBreadcrumbs()
+    {
+        Breadcrumbs.Clear();
+        if (string.IsNullOrWhiteSpace(ActivePath)) return;
+
+        try
+        {
+            var root = Path.GetPathRoot(ActivePath) ?? string.Empty;
+            if (string.IsNullOrEmpty(root))
+            {
+                Breadcrumbs.Add(new PathBreadcrumbSegment(ActivePath, ActivePath, true));
+                return;
+            }
+
+            var rest = ActivePath[root.Length..].Trim(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var parts = string.IsNullOrEmpty(rest)
+                ? Array.Empty<string>()
+                : rest.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
+
+            Breadcrumbs.Add(new PathBreadcrumbSegment(root.TrimEnd('\\'), root, parts.Length == 0));
+            string running = root;
+            for (int i = 0; i < parts.Length; i++)
+            {
+                running = Path.Combine(running, parts[i]);
+                Breadcrumbs.Add(new PathBreadcrumbSegment(parts[i], running, i == parts.Length - 1));
+            }
+        }
+        catch
+        {
+            Breadcrumbs.Add(new PathBreadcrumbSegment(ActivePath, ActivePath, true));
+        }
+    }
+
+    private void SyncSelectedVolumeFromPath(string path)
+    {
+        var root = Path.GetPathRoot(path);
+        if (string.IsNullOrWhiteSpace(root)) return;
+        var match = Volumes.FirstOrDefault(v => string.Equals(v.Name, root, StringComparison.OrdinalIgnoreCase));
+        if (match != null && !ReferenceEquals(SelectedVolume, match))
+        {
+            _suppressVolumeNavigation = true;
+            SelectedVolume = match;
+            _suppressVolumeNavigation = false;
+            RebuildDriveCards();
+        }
+    }
+
+    private string GetTargetFolderPathForDeletion() => TargetedFolder?.FullPath ?? ActivePath;
+
+    private void UpdateFolderProtectionState()
+    {
+        var targetPath = GetTargetFolderPathForDeletion();
+        bool blocked = _safeOps.IsCriticalSystemPath(targetPath, out var reason);
+        IsDeleteFolderBlocked = blocked;
+        DeleteFolderBlockedReason = blocked ? reason : "Permite borrado con confirmación explícita.";
+        OnPropertyChanged(nameof(CanDeleteTargetFolder));
+        OnPropertyChanged(nameof(DeleteFolderButtonLabel));
+    }
+
+    private void RebuildAvailableExtensions()
+    {
+        var current = SelectedExtensionFilter;
+        var exts = LooseFiles
+            .Select(f => f.DisplayExtension)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(e => e, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        AvailableExtensions.Clear();
+        AvailableExtensions.Add("Todas");
+        foreach (var ext in exts) AvailableExtensions.Add(ext);
+
+        SelectedExtensionFilter = AvailableExtensions.Contains(current) ? current : "Todas";
+    }
+
+    private void RefreshLooseFilesFilter()
+    {
+        LooseFilesView.Refresh();
+        OnPropertyChanged(nameof(FilteredFilesCount));
+        OnPropertyChanged(nameof(FilteredFilesTotalSizeText));
+    }
+
+    private bool FilterLooseFile(object item)
+    {
+        if (item is not DiskFileEntry file) return false;
+
+        if (!string.IsNullOrWhiteSpace(SelectedExtensionFilter)
+            && !string.Equals(SelectedExtensionFilter, "Todas", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(file.DisplayExtension, SelectedExtensionFilter, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        long minSize = SelectedSizeFilter switch
+        {
+            FileSizeFilterOption.Over1Mb => 1L * 1024 * 1024,
+            FileSizeFilterOption.Over10Mb => 10L * 1024 * 1024,
+            FileSizeFilterOption.Over100Mb => 100L * 1024 * 1024,
+            FileSizeFilterOption.Over1Gb => 1024L * 1024 * 1024,
+            _ => 0
+        };
+        if (file.SizeBytes < minSize) return false;
+
+        if (!string.IsNullOrWhiteSpace(FileSearchText))
+        {
+            var term = FileSearchText.Trim();
+            return file.Name.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || file.DisplayExtension.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || file.FullPath.Contains(term, StringComparison.OrdinalIgnoreCase);
+        }
+
+        return true;
+    }
+
+    private IReadOnlyList<DiskFileEntry> ResolveTargetFiles(object? parameter)
+    {
+        if (parameter is IList list)
+        {
+            var items = list.Cast<object>().OfType<DiskFileEntry>().ToArray();
+            if (items.Length > 0) return items;
+        }
+        if (parameter is DiskFileEntry single) return [single];
+        return SelectedFile != null ? [SelectedFile] : Array.Empty<DiskFileEntry>();
+    }
+
+    private bool HasMoveOrDeleteTargets(object? parameter) => ResolveTargetFiles(parameter).Count > 0;
 }
 
 public sealed class StorageDriveCard
@@ -500,6 +1098,8 @@ public sealed class StorageDriveCard
         FreeText = $"{volume.FormattedAvailable} libres";
         Model = disk != null && !string.IsNullOrWhiteSpace(disk.Model) ? disk.Model : "Disco local";
         UsedPercent = volume.TotalBytes > 0 ? Math.Round(volume.UsedBytes * 100.0 / volume.TotalBytes, 1) : 0;
+        SmartStatusKnown = disk != null && disk.SmartStatusKnown;
+        SmartOk = disk != null && disk.SmartOk;
         SmartBadge = disk == null || !disk.SmartStatusKnown
             ? "SMART sin datos"
             : !disk.SmartOk
@@ -511,11 +1111,15 @@ public sealed class StorageDriveCard
         SmartBadgeForeground = disk == null || !disk.SmartStatusKnown
             ? "#98A8C7"
             : !disk.SmartOk ? "#FF9BA5" : "#42D5A2";
+        SmartState = !SmartStatusKnown ? "Unknown" : SmartOk ? "Ok" : "Danger";
     }
 
     public StorageVolumeInfo Volume { get; }
     public bool IsSystem { get; }
     public bool IsSelected { get; }
+    public bool SmartStatusKnown { get; }
+    public bool SmartOk { get; }
+    public string SmartState { get; }
     public string DisplayName { get; }
     public string UsedText { get; }
     public string TotalText { get; }
@@ -531,89 +1135,5 @@ public sealed class StorageDriveCard
     {
         double gb = bytes / (1024.0 * 1024.0 * 1024.0);
         return gb >= 1.0 ? $"{gb:0.0}" : $"{gb:0.00}";
-    }
-}
-
-public sealed class PathSegment
-{
-    public PathSegment(string name, string path, StorageSnapshotNode? node, bool isCurrent)
-    {
-        Name = name;
-        Path = path;
-        Node = node;
-        IsCurrent = isCurrent;
-    }
-
-    public string Name { get; }
-    public string Path { get; }
-    public StorageSnapshotNode? Node { get; }
-    public bool IsCurrent { get; }
-    public string Foreground => IsCurrent ? "#43D6E6" : "#BAC7E1";
-    public string FontWeight => IsCurrent ? "Bold" : "Normal";
-}
-
-public sealed class DiskTreemapBox : ViewModelBase
-{
-    private bool _isSelected;
-    public DiskTreemapBox(StorageSnapshotNode node, long totalBytes)
-    {
-        Node = node;
-        IsFolder = node.IsDirectory;
-        IsSelected = false;
-        var pct = totalBytes > 0 ? (int)Math.Round(node.SizeBytes * 100.0 / totalBytes) : 0;
-        PercentText = $"{Math.Max(3, pct)}%";
-        PreviewItems = node.Children.OrderByDescending(c => c.SizeBytes).Take(3)
-            .Select(c => new TreemapPreview(c.Name, c.FormattedSize)).ToArray();
-        Background = node.IsDirectory ? "#294873" : "#1D2841";
-        BorderBrush = node.IsDirectory ? "#5676B3" : "#2B3855";
-    }
-
-    public StorageSnapshotNode Node { get; }
-    public string Name => Node.Name;
-    public string Path => Node.Path;
-    public string FormattedSize => Node.FormattedSize;
-    public string PercentText { get; }
-    public bool IsFolder { get; }
-    public string Background { get; }
-    public string BorderBrush { get; }
-    public IReadOnlyList<TreemapPreview> PreviewItems { get; }
-    public bool HasPreview => PreviewItems.Count > 0;
-    public bool IsSelected
-    {
-        get => _isSelected;
-        set { if (SetProperty(ref _isSelected, value)) OnPropertyChanged(nameof(OutlineBrush)); }
-    }
-    public string OutlineBrush => IsSelected ? "#43D6E6" : BorderBrush;
-}
-
-public sealed record TreemapPreview(string Name, string Size);
-
-public sealed class DiskItemRow : ViewModelBase
-{
-    private bool _isChecked;
-    public DiskItemRow(StorageSnapshotNode node, long totalBytes, bool isProtected)
-    {
-        Node = node;
-        IsProtected = isProtected;
-        var pct = totalBytes > 0 ? (int)Math.Round(node.SizeBytes * 100.0 / totalBytes) : 0;
-        PercentText = $"{Math.Max(3, pct)}%";
-        SafetyTag = isProtected ? "Sistema protegido" : node.IsDirectory ? "Carpeta" : "Archivo";
-        Icon = node.IsDirectory ? "📁" : isProtected ? "🔒" : "📄";
-    }
-
-    public StorageSnapshotNode Node { get; }
-    public string Name => Node.Name;
-    public string Path => Node.Path;
-    public long SizeBytes => Node.SizeBytes;
-    public string FormattedSize => Node.FormattedSize;
-    public string PercentText { get; }
-    public bool IsProtected { get; }
-    public bool IsFolder => Node.IsDirectory;
-    public string SafetyTag { get; }
-    public string Icon { get; }
-    public bool IsChecked
-    {
-        get => _isChecked;
-        set => SetProperty(ref _isChecked, value);
     }
 }

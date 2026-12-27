@@ -30,6 +30,11 @@
     <Color x:Key="WarningColor">#F4C36B</Color>
     <Color x:Key="DangerColor">#FF7885</Color>
     <Color x:Key="InfoColor">#43D6E6</Color>
+    <Color x:Key="SuccessSurfaceColor">#173B35</Color>
+    <Color x:Key="WarningSurfaceColor">#332B1E</Color>
+    <Color x:Key="DangerSurfaceColor">#492733</Color>
+    <Color x:Key="DangerButtonColor">#B91C1C</Color>
+    <Color x:Key="DangerButtonHoverColor">#991B1B</Color>
 
     <!-- Selección -->
     <Color x:Key="SelectionColor">#40648FFF</Color>
@@ -63,6 +68,11 @@
     <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource WarningColor}"/>
     <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource DangerColor}"/>
     <SolidColorBrush x:Key="InfoBrush" Color="{StaticResource InfoColor}"/>
+    <SolidColorBrush x:Key="SuccessSurfaceBrush" Color="{StaticResource SuccessSurfaceColor}"/>
+    <SolidColorBrush x:Key="WarningSurfaceBrush" Color="{StaticResource WarningSurfaceColor}"/>
+    <SolidColorBrush x:Key="DangerSurfaceBrush" Color="{StaticResource DangerSurfaceColor}"/>
+    <SolidColorBrush x:Key="DangerButtonBrush" Color="{StaticResource DangerButtonColor}"/>
+    <SolidColorBrush x:Key="DangerButtonHoverBrush" Color="{StaticResource DangerButtonHoverColor}"/>
 
     <SolidColorBrush x:Key="SelectionBrush" Color="{StaticResource SelectionColor}"/>
 

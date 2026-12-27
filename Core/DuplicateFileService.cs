@@ -13,14 +13,22 @@ namespace Wpc_SutilBox.Core
     {
         public const int DefaultMaximumEntries = 100_000;
         private const int MaximumReportedIssues = 2_000;
+        private const int PartialHashThresholdBytes = 16 * 1024;
+        private const int PartialSampleWindowBytes = 4 * 1024;
+
         private readonly ILogService _logService;
+        private readonly ISafeFileOperationsService _safeOps;
         private readonly int _maximumEntries;
 
-        public DuplicateFileService(ILogService logService, int maximumEntries = DefaultMaximumEntries)
+        public DuplicateFileService(
+            ILogService logService,
+            int maximumEntries = DefaultMaximumEntries,
+            ISafeFileOperationsService? safeOps = null)
         {
             if (maximumEntries < 1) throw new ArgumentOutOfRangeException(nameof(maximumEntries));
             _logService = logService;
             _maximumEntries = maximumEntries;
+            _safeOps = safeOps ?? new SafeFileOperationsService();
         }
 
         public Task<DuplicateScanResult> FindDuplicatesAsync(
@@ -29,17 +37,24 @@ namespace Wpc_SutilBox.Core
             CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(rootPaths);
-            return Task.Run(() => FindDuplicatesCoreAsync(rootPaths, progress, cancellationToken));
+            return Task.Run(() => FindDuplicatesCoreAsync(rootPaths, progress, cancellationToken), cancellationToken);
         }
 
         public Task<DuplicateDeletionResult> DeleteDuplicatesAsync(
             IReadOnlyCollection<DuplicateFileRecord> files,
             IReadOnlyCollection<string> selectedRoots,
+            CancellationToken cancellationToken) =>
+            DeleteDuplicatesAsync(files, selectedRoots, sendToRecycleBin: false, cancellationToken);
+
+        public Task<DuplicateDeletionResult> DeleteDuplicatesAsync(
+            IReadOnlyCollection<DuplicateFileRecord> files,
+            IReadOnlyCollection<string> selectedRoots,
+            bool sendToRecycleBin,
             CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(files);
             ArgumentNullException.ThrowIfNull(selectedRoots);
-            return Task.Run(() => DeleteDuplicatesCoreAsync(files, selectedRoots, cancellationToken));
+            return Task.Run(() => DeleteDuplicatesCoreAsync(files, selectedRoots, sendToRecycleBin, cancellationToken));
         }
 
         private async Task<DuplicateScanResult> FindDuplicatesCoreAsync(
@@ -49,6 +64,7 @@ namespace Wpc_SutilBox.Core
         {
             int scannedFiles = 0;
             int skippedItems = 0;
+            int partialHashedFiles = 0;
             int hashedFiles = 0;
             int entriesScanned = 0;
             bool isCancelled = false;
@@ -78,12 +94,13 @@ namespace Wpc_SutilBox.Core
                 try
                 {
                     var root = NormalizeDirectory(requestedRoot);
-                    if (!Directory.Exists(root))
+                    var ioRoot = _safeOps.NormalizePathForIo(root);
+                    if (!Directory.Exists(ioRoot))
                     {
                         AddIssue(root, "La carpeta no existe o no es accesible.");
                         continue;
                     }
-                    if ((File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0)
+                    if ((File.GetAttributes(ioRoot) & FileAttributes.ReparsePoint) != 0)
                     {
                         AddIssue(root, "La raíz es un punto de reanálisis y no se seguirá.");
                         continue;
@@ -98,6 +115,7 @@ namespace Wpc_SutilBox.Core
 
             roots = roots.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
+            // Stage 1: Enumerate and group by exact byte size
             var pendingDirectories = new Stack<(string Path, string Root)>();
             for (int index = roots.Count - 1; index >= 0; index--)
                 pendingDirectories.Push((roots[index], roots[index]));
@@ -109,6 +127,7 @@ namespace Wpc_SutilBox.Core
                     isCancelled = true;
                     break;
                 }
+
                 var (directory, root) = pendingDirectories.Pop();
                 if (!visitedDirectories.Add(directory)) continue;
 
@@ -120,7 +139,8 @@ namespace Wpc_SutilBox.Core
                         continue;
                     }
 
-                    foreach (string entryPath in Directory.EnumerateFileSystemEntries(directory))
+                    var ioDirectory = _safeOps.NormalizePathForIo(directory);
+                    foreach (string entryPath in Directory.EnumerateFileSystemEntries(ioDirectory))
                     {
                         if (cancellationToken.IsCancellationRequested)
                         {
@@ -135,16 +155,17 @@ namespace Wpc_SutilBox.Core
                         }
 
                         entriesScanned++;
+                        var displayEntry = _safeOps.ToDisplayPath(entryPath);
                         try
                         {
                             var attributes = File.GetAttributes(entryPath);
                             if ((attributes & FileAttributes.ReparsePoint) != 0)
                             {
-                                AddIssue(entryPath, "Punto de reanálisis omitido.");
+                                AddIssue(displayEntry, "Punto de reanálisis omitido.");
                                 continue;
                             }
 
-                            var fullPath = Path.GetFullPath(entryPath);
+                            var fullPath = Path.GetFullPath(displayEntry);
                             if ((attributes & FileAttributes.Directory) != 0)
                             {
                                 if (IsPathWithinRoot(fullPath, root))
@@ -155,28 +176,30 @@ namespace Wpc_SutilBox.Core
                             }
 
                             if (!visitedFiles.Add(fullPath)) continue;
-                            var file = new FileInfo(fullPath);
+                            var file = new FileInfo(_safeOps.NormalizePathForIo(fullPath));
                             file.Refresh();
-                            if (!file.Exists || !IsPathWithinRoot(file.FullName, root))
+                            if (!file.Exists || !IsPathWithinRoot(fullPath, root))
                             {
                                 AddIssue(fullPath, "El archivo desapareció o salió de la raíz seleccionada.");
                                 continue;
                             }
+
                             if (!filesByLength.TryGetValue(file.Length, out var sameLengthFiles))
                             {
                                 sameLengthFiles = new List<FileCandidate>();
                                 filesByLength.Add(file.Length, sameLengthFiles);
                             }
-                            sameLengthFiles.Add(new FileCandidate(file.FullName, root, file.Length, file.LastWriteTimeUtc));
+
+                            sameLengthFiles.Add(new FileCandidate(fullPath, root, file.Length, file.LastWriteTimeUtc));
                             scannedFiles++;
                         }
                         catch (Exception ex) when (IsExpectedFileSystemError(ex))
                         {
-                            AddIssue(entryPath, ex.Message);
+                            AddIssue(displayEntry, ex.Message);
                         }
 
                         if (entriesScanned % 128 == 0)
-                            progress?.Report(new DuplicateScanProgress(scannedFiles, hashedFiles, skippedItems, entryPath, "Enumerando archivos"));
+                            progress?.Report(new DuplicateScanProgress(scannedFiles, hashedFiles, skippedItems, displayEntry, "Agrupando por tamaño"));
                     }
                 }
                 catch (Exception ex) when (IsExpectedFileSystemError(ex))
@@ -185,28 +208,91 @@ namespace Wpc_SutilBox.Core
                 }
             }
 
-            var duplicateFiles = new List<DuplicateFileRecord>();
-            var hashes = new Dictionary<string, List<FileCandidate>>(StringComparer.OrdinalIgnoreCase);
-            var hashCandidates = filesByLength.Values.Where(group => group.Count > 1).SelectMany(group => group).ToArray();
+            // Stage 2: Fast partial hash for files larger than threshold (4 KB head + 4 KB tail)
+            var sizeMatchedCandidates = filesByLength.Values.Where(group => group.Count > 1).SelectMany(group => group).ToArray();
+            var fullHashQueue = new List<FileCandidate>();
+            var partialBuckets = new Dictionary<(long Size, string PartialHash), List<FileCandidate>>();
 
-            foreach (var candidate in hashCandidates)
+            foreach (var candidate in sizeMatchedCandidates)
             {
                 if (cancellationToken.IsCancellationRequested)
                 {
                     isCancelled = true;
                     break;
                 }
+
+                if (candidate.SizeBytes <= PartialHashThresholdBytes)
+                {
+                    fullHashQueue.Add(candidate);
+                    continue;
+                }
+
                 try
                 {
+                    var ioPath = _safeOps.NormalizePathForIo(candidate.Path);
                     if (!IsPathWithinRoot(candidate.Path, candidate.RootPath)
-                        || (File.GetAttributes(candidate.Path) & FileAttributes.ReparsePoint) != 0
+                        || (File.GetAttributes(ioPath) & FileAttributes.ReparsePoint) != 0
                         || !IsDirectoryChainSafe(Path.GetDirectoryName(candidate.Path) ?? string.Empty, candidate.RootPath))
                     {
                         AddIssue(candidate.Path, "El archivo cambió a un punto de reanálisis o salió de su raíz.");
                         continue;
                     }
 
-                    var fileInfo = new FileInfo(candidate.Path);
+                    string partialHash = await ComputePartialHashAsync(ioPath, candidate.SizeBytes, cancellationToken).ConfigureAwait(false);
+                    partialHashedFiles++;
+
+                    var key = (candidate.SizeBytes, partialHash);
+                    if (!partialBuckets.TryGetValue(key, out var bucket))
+                    {
+                        bucket = new List<FileCandidate>();
+                        partialBuckets.Add(key, bucket);
+                    }
+                    bucket.Add(candidate);
+
+                    if (partialHashedFiles % 32 == 0)
+                        progress?.Report(new DuplicateScanProgress(scannedFiles, hashedFiles, skippedItems, candidate.Path, "Hash parcial"));
+                }
+                catch (OperationCanceledException)
+                {
+                    isCancelled = true;
+                    break;
+                }
+                catch (Exception ex) when (IsExpectedFileSystemError(ex) || ex is CryptographicException)
+                {
+                    AddIssue(candidate.Path, ex.Message);
+                }
+            }
+
+            foreach (var bucket in partialBuckets.Values)
+            {
+                if (bucket.Count > 1)
+                    fullHashQueue.AddRange(bucket);
+            }
+
+            // Stage 3: Full SHA-256 verification
+            var duplicateFiles = new List<DuplicateFileRecord>();
+            var hashes = new Dictionary<string, List<FileCandidate>>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var candidate in fullHashQueue)
+            {
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    isCancelled = true;
+                    break;
+                }
+
+                try
+                {
+                    var ioPath = _safeOps.NormalizePathForIo(candidate.Path);
+                    if (!IsPathWithinRoot(candidate.Path, candidate.RootPath)
+                        || (File.GetAttributes(ioPath) & FileAttributes.ReparsePoint) != 0
+                        || !IsDirectoryChainSafe(Path.GetDirectoryName(candidate.Path) ?? string.Empty, candidate.RootPath))
+                    {
+                        AddIssue(candidate.Path, "El archivo cambió a un punto de reanálisis o salió de su raíz.");
+                        continue;
+                    }
+
+                    var fileInfo = new FileInfo(ioPath);
                     fileInfo.Refresh();
                     if (!fileInfo.Exists || fileInfo.Length != candidate.SizeBytes || fileInfo.LastWriteTimeUtc != candidate.LastWriteTimeUtc)
                     {
@@ -215,7 +301,7 @@ namespace Wpc_SutilBox.Core
                     }
 
                     byte[] digest;
-                    await using (var stream = new FileStream(candidate.Path, FileMode.Open, FileAccess.Read,
+                    await using (var stream = new FileStream(ioPath, FileMode.Open, FileAccess.Read,
                                      FileShare.Read, bufferSize: 1024 * 128, useAsync: true))
                     {
                         if (stream.Length != candidate.SizeBytes)
@@ -223,13 +309,13 @@ namespace Wpc_SutilBox.Core
                             AddIssue(candidate.Path, "El tamaño cambió antes de calcular el hash.");
                             continue;
                         }
-                        digest = await SHA256.HashDataAsync(stream, cancellationToken);
+                        digest = await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false);
                     }
 
                     fileInfo.Refresh();
                     if (!fileInfo.Exists || fileInfo.Length != candidate.SizeBytes
                         || fileInfo.LastWriteTimeUtc != candidate.LastWriteTimeUtc
-                        || (File.GetAttributes(candidate.Path) & FileAttributes.ReparsePoint) != 0
+                        || (File.GetAttributes(ioPath) & FileAttributes.ReparsePoint) != 0
                         || !IsDirectoryChainSafe(Path.GetDirectoryName(candidate.Path) ?? string.Empty, candidate.RootPath))
                     {
                         AddIssue(candidate.Path, "El archivo cambió durante el cálculo SHA-256.");
@@ -244,6 +330,7 @@ namespace Wpc_SutilBox.Core
                     }
                     matchingFiles.Add(candidate);
                     hashedFiles++;
+
                     if (hashedFiles % 16 == 0)
                         progress?.Report(new DuplicateScanProgress(scannedFiles, hashedFiles, skippedItems, candidate.Path, "Confirmando SHA-256"));
                 }
@@ -278,12 +365,14 @@ namespace Wpc_SutilBox.Core
 
             progress?.Report(new DuplicateScanProgress(scannedFiles, hashedFiles, skippedItems,
                 roots.LastOrDefault() ?? string.Empty, isCancelled ? "Cancelado" : "Completado"));
+
             return new DuplicateScanResult
             {
                 Files = duplicateFiles.OrderBy(file => file.GroupNumber).ThenBy(file => file.Path, StringComparer.OrdinalIgnoreCase).ToArray(),
                 RootPaths = roots,
                 Errors = issues,
                 ScannedFiles = scannedFiles,
+                PartialHashedFiles = partialHashedFiles,
                 HashedFiles = hashedFiles,
                 SkippedItems = skippedItems,
                 DuplicateGroups = groupNumber,
@@ -295,16 +384,20 @@ namespace Wpc_SutilBox.Core
         private async Task<DuplicateDeletionResult> DeleteDuplicatesCoreAsync(
             IReadOnlyCollection<DuplicateFileRecord> files,
             IReadOnlyCollection<string> selectedRoots,
+            bool sendToRecycleBin,
             CancellationToken cancellationToken)
         {
             var results = new List<DuplicateFileOperationResult>();
+            long bytesFreed = 0;
             var roots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
             foreach (var selectedRoot in selectedRoots)
             {
                 try
                 {
                     var root = NormalizeDirectory(selectedRoot);
-                    if (Directory.Exists(root) && (File.GetAttributes(root) & FileAttributes.ReparsePoint) == 0)
+                    var ioRoot = _safeOps.NormalizePathForIo(root);
+                    if (Directory.Exists(ioRoot) && (File.GetAttributes(ioRoot) & FileAttributes.ReparsePoint) == 0)
                         roots.Add(root);
                 }
                 catch (Exception ex) when (IsExpectedFileSystemError(ex))
@@ -328,7 +421,9 @@ namespace Wpc_SutilBox.Core
                 try
                 {
                     var fullPath = Path.GetFullPath(file.Path);
+                    var ioPath = _safeOps.NormalizePathForIo(fullPath);
                     var rootPath = NormalizeDirectory(file.RootPath);
+
                     if (file.Keep)
                     {
                         results.Add(new DuplicateFileOperationResult(fullPath, DuplicateFileStatus.Skipped,
@@ -341,13 +436,13 @@ namespace Wpc_SutilBox.Core
                             "La ubicación ya no pertenece a una raíz seleccionada."));
                         continue;
                     }
-                    if (!File.Exists(fullPath))
+                    if (!File.Exists(ioPath))
                     {
                         results.Add(new DuplicateFileOperationResult(fullPath, DuplicateFileStatus.Skipped,
                             "El archivo ya no existe."));
                         continue;
                     }
-                    if ((File.GetAttributes(fullPath) & FileAttributes.ReparsePoint) != 0
+                    if ((File.GetAttributes(ioPath) & FileAttributes.ReparsePoint) != 0
                         || !IsDirectoryChainSafe(Path.GetDirectoryName(fullPath) ?? string.Empty, rootPath))
                     {
                         results.Add(new DuplicateFileOperationResult(fullPath, DuplicateFileStatus.Failed,
@@ -355,7 +450,7 @@ namespace Wpc_SutilBox.Core
                         continue;
                     }
 
-                    var info = new FileInfo(fullPath);
+                    var info = new FileInfo(ioPath);
                     info.Refresh();
                     if (info.Length != file.SizeBytes || info.LastWriteTimeUtc != file.LastWriteTimeUtc)
                     {
@@ -365,7 +460,7 @@ namespace Wpc_SutilBox.Core
                     }
 
                     byte[] digest;
-                    await using (var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read,
+                    await using (var stream = new FileStream(ioPath, FileMode.Open, FileAccess.Read,
                                      FileShare.Read, bufferSize: 1024 * 128, useAsync: true))
                     {
                         if (stream.Length != file.SizeBytes)
@@ -374,13 +469,13 @@ namespace Wpc_SutilBox.Core
                                 "El tamaño cambió antes de recalcular el hash."));
                             continue;
                         }
-                        digest = await SHA256.HashDataAsync(stream, cancellationToken);
+                        digest = await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false);
                     }
 
                     info.Refresh();
                     if (!info.Exists || info.Length != file.SizeBytes || info.LastWriteTimeUtc != file.LastWriteTimeUtc
                         || !string.Equals(Convert.ToHexString(digest), file.Hash, StringComparison.OrdinalIgnoreCase)
-                        || (File.GetAttributes(fullPath) & FileAttributes.ReparsePoint) != 0
+                        || (File.GetAttributes(ioPath) & FileAttributes.ReparsePoint) != 0
                         || !IsDirectoryChainSafe(Path.GetDirectoryName(fullPath) ?? string.Empty, rootPath))
                     {
                         results.Add(new DuplicateFileOperationResult(fullPath, DuplicateFileStatus.Skipped,
@@ -394,11 +489,36 @@ namespace Wpc_SutilBox.Core
                         continue;
                     }
 
-                    File.Delete(fullPath);
-                    results.Add(new DuplicateFileOperationResult(fullPath, DuplicateFileStatus.Deleted,
-                        File.Exists(fullPath) ? "Windows no confirmó la eliminación." : "Eliminado tras revalidar ruta, tamaño y SHA-256."));
-                    if (File.Exists(fullPath))
-                        results[^1] = results[^1] with { Status = DuplicateFileStatus.Failed };
+                    bool deleted;
+                    string deleteMessage;
+
+                    if (sendToRecycleBin)
+                    {
+                        deleted = _safeOps.DeleteFile(fullPath, sendToRecycleBin: true, out deleteMessage);
+                    }
+                    else
+                    {
+                        File.Delete(ioPath);
+                        deleted = !File.Exists(ioPath);
+                        deleteMessage = deleted
+                            ? "Eliminado tras revalidar ruta, tamaño y SHA-256."
+                            : "Windows no confirmó la eliminación.";
+                    }
+
+                    if (deleted)
+                    {
+                        bytesFreed = bytesFreed > long.MaxValue - file.SizeBytes ? long.MaxValue : bytesFreed + file.SizeBytes;
+                        results.Add(new DuplicateFileOperationResult(fullPath, DuplicateFileStatus.Deleted, deleteMessage));
+                    }
+                    else
+                    {
+                        var status = deleteMessage.Contains("uso", StringComparison.OrdinalIgnoreCase)
+                                     || deleteMessage.Contains("Acceso", StringComparison.OrdinalIgnoreCase)
+                                     || deleteMessage.Contains("protegida", StringComparison.OrdinalIgnoreCase)
+                            ? DuplicateFileStatus.Skipped
+                            : DuplicateFileStatus.Failed;
+                        results.Add(new DuplicateFileOperationResult(fullPath, status, deleteMessage));
+                    }
                 }
                 catch (OperationCanceledException)
                 {
@@ -415,10 +535,34 @@ namespace Wpc_SutilBox.Core
                 }
             }
 
-            return new DuplicateDeletionResult { Files = results };
+            return new DuplicateDeletionResult
+            {
+                Files = results,
+                BytesFreed = bytesFreed
+            };
         }
 
-        private static bool IsDirectoryChainSafe(string directory, string root)
+        private static async Task<string> ComputePartialHashAsync(string ioPath, long sizeBytes, CancellationToken cancellationToken)
+        {
+            var head = new byte[PartialSampleWindowBytes];
+            var tail = new byte[PartialSampleWindowBytes];
+
+            await using var stream = new FileStream(ioPath, FileMode.Open, FileAccess.Read, FileShare.Read,
+                bufferSize: PartialSampleWindowBytes, useAsync: true);
+
+            int headRead = await stream.ReadAsync(head.AsMemory(0, PartialSampleWindowBytes), cancellationToken).ConfigureAwait(false);
+            long tailOffset = Math.Max(0, sizeBytes - PartialSampleWindowBytes);
+            stream.Seek(tailOffset, SeekOrigin.Begin);
+            int tailRead = await stream.ReadAsync(tail.AsMemory(0, PartialSampleWindowBytes), cancellationToken).ConfigureAwait(false);
+
+            using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            sha.AppendData(BitConverter.GetBytes(sizeBytes));
+            sha.AppendData(head.AsSpan(0, headRead));
+            sha.AppendData(tail.AsSpan(0, tailRead));
+            return Convert.ToHexString(sha.GetHashAndReset());
+        }
+
+        private bool IsDirectoryChainSafe(string directory, string root)
         {
             var normalizedRoot = NormalizeDirectory(root);
             var current = NormalizeDirectory(directory);
@@ -426,13 +570,14 @@ namespace Wpc_SutilBox.Core
             var volumeRoot = Path.GetPathRoot(normalizedRoot);
             while (!string.IsNullOrWhiteSpace(current))
             {
-                if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0) return false;
+                var ioCurrent = _safeOps.NormalizePathForIo(current);
+                if ((File.GetAttributes(ioCurrent) & FileAttributes.ReparsePoint) != 0) return false;
                 if (!string.IsNullOrWhiteSpace(volumeRoot)
                     && current.Equals(NormalizeDirectory(volumeRoot), StringComparison.OrdinalIgnoreCase))
                     return true;
-                var parent = Directory.GetParent(current)?.FullName;
+                var parent = Directory.GetParent(ioCurrent)?.FullName;
                 if (string.IsNullOrWhiteSpace(parent)) return true;
-                current = NormalizeDirectory(parent);
+                current = NormalizeDirectory(_safeOps.ToDisplayPath(parent));
             }
             return false;
         }
@@ -459,7 +604,7 @@ namespace Wpc_SutilBox.Core
 
         private static bool IsExpectedFileSystemError(Exception ex) =>
             ex is IOException or UnauthorizedAccessException or System.Security.SecurityException
-                or ArgumentException or NotSupportedException;
+                or ArgumentException or NotSupportedException or PathTooLongException;
 
         private sealed record FileCandidate(string Path, string RootPath, long SizeBytes, DateTime LastWriteTimeUtc);
     }

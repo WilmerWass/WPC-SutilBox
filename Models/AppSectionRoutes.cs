@@ -8,7 +8,7 @@ public static class AppSectionRoutes
     private static readonly IReadOnlyDictionary<AppSection, AppSection> Aliases =
         new Dictionary<AppSection, AppSection>
         {
-            [AppSection.VerificarUSB] = AppSection.SaludDiscos,
+            [AppSection.VerificarUSB] = AppSection.Periféricos,
             [AppSection.ArchivosDuplicados] = AppSection.SaludDiscos,
             [AppSection.Limpieza] = AppSection.SaludDiscos,
             [AppSection.MapaEspacio] = AppSection.SaludDiscos,
@@ -25,10 +25,14 @@ public static class AppSectionRoutes
 
     public static int GetStorageTabIndex(AppSection section) => section switch
     {
+        AppSection.Limpieza or AppSection.ArchivosDuplicados => 1,
+        _ => 0
+    };
+
+    public static int GetConnectionsTabIndex(AppSection section) => section switch
+    {
         AppSection.VerificarUSB => 1,
-        AppSection.Almacenamiento or AppSection.MapaEspacio => 2,
-        AppSection.Limpieza => 3,
-        AppSection.ArchivosDuplicados => 4,
+        AppSection.TestRed or AppSection.Red => 2,
         _ => 0
     };
 }

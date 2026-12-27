@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -15,6 +16,12 @@ namespace Wpc_SutilBox.Core
         Task<DuplicateDeletionResult> DeleteDuplicatesAsync(
             IReadOnlyCollection<DuplicateFileRecord> files,
             IReadOnlyCollection<string> selectedRoots,
+            CancellationToken cancellationToken);
+
+        Task<DuplicateDeletionResult> DeleteDuplicatesAsync(
+            IReadOnlyCollection<DuplicateFileRecord> files,
+            IReadOnlyCollection<string> selectedRoots,
+            bool sendToRecycleBin,
             CancellationToken cancellationToken);
     }
 }
